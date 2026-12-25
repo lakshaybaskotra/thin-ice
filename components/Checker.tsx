@@ -57,6 +57,13 @@ export function Checker() {
   useEffect(() => { try { if (localStorage.getItem('court-language') === 'hinglish') setLang('hinglish'); } catch { /* storage is off */ } }, []);
   useEffect(() => { if (result) { verdict.current?.focus({ preventScroll: true }); document.getElementById('court')?.scrollIntoView({ block: 'start' }); } }, [result]);
 
+  function reset() {
+    setResult(null); setMessage(''); setReporting(false); setError('');
+    scrollTo(0, 0);
+    requestAnimationFrame(() => document.getElementById('message')?.focus());
+  }
+  useEffect(() => { window.addEventListener('new-trial', reset); return () => window.removeEventListener('new-trial', reset); }, []);
+
   useEffect(() => {
     if (busy !== 'checking') return setWaited(0);
     const timer = setInterval(() => setWaited((n) => n + 1), 2600);
@@ -142,6 +149,10 @@ export function Checker() {
           <p className="case">{caseName}</p>
           <h1 ref={verdict} tabIndex={-1} className={`stamp ${outcome}`}>{VERDICT[outcome].stamp}</h1>
           <p className="plain-verdict">{VERDICT[outcome].plain}</p>
+          <div className="actions">
+            {canReport && <button className="primary light" onClick={() => { setReporting(true); setTimeout(() => document.getElementById('file')?.scrollIntoView({ block: 'center' }), 60); }}>File this case</button>}
+            <button className="quiet" onClick={reset}>Try another message</button>
+          </div>
         </div>
         <Judge mood={outcome === 'adjourned' ? 'caution' : level} />
         <Floe message={message} findings={result.findings} level={level} />
@@ -172,13 +183,13 @@ export function Checker() {
 
       <section className="land after">
         {outcome !== 'adjourned' && <Share {...trial} caseName={caseName} stamp={VERDICT[outcome].stamp} guilty={level === 'danger'} />}
-        <div className="file">
+        <div className="file" id="file">
           {canReport && !reporting && <><h3>File the case for everyone</h3>
             <p>Put it on Sui, and the next person who gets this DM sees it was already tried, even if the scammer rewrites it.</p>
             <button className="primary" onClick={() => setReporting(true)}>File this case</button></>}
           {canReport && reporting && <Report message={message} tactics={tactics} links={result.links} known={result.community.find((m) => m.similarity === 1)?.patternId} />}
           {level !== 'clear' && !canReport && <><h3>File the case for everyone</h3><p>This message is too short to file. The court needs at least {MIN_WORDS} words, so it does not confuse one message with another. Paste the whole DM and run the trial again.</p></>}
-          <button className="quiet" onClick={() => { setResult(null); setMessage(''); setReporting(false); scrollTo(0, 0); }}>Next case, please</button>
+          <button className="quiet" onClick={reset}>Next case, please</button>
         </div>
       </section>
     </div>

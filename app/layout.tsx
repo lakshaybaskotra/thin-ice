@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
+import { TrialLink } from '@/components/TrialLink';
 import '@fontsource/overpass/700.css';
 import '@fontsource/overpass/900.css';
 import '@fontsource/atkinson-hyperlegible/400.css';
@@ -20,11 +21,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <html lang="en">
       <body>
         <header className="top">
-          <Link href="/" className="wordmark">
+          <TrialLink className="wordmark">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/icon.svg" alt="" width={34} height={34} />Thin Ice
-          </Link>
-          <nav aria-label="Main"><Link href="/">Start a trial</Link><Link href="/jury">Jury Duty</Link><Link href="/cases">Case files</Link><Link href="/help">First aid</Link></nav>
+          </TrialLink>
+          <nav aria-label="Main"><TrialLink>Start a trial</TrialLink><Link href="/jury">Jury Duty</Link><Link href="/cases">Case files</Link><Link href="/help">First aid</Link></nav>
         </header>
         {children}
         <footer className="foot">
