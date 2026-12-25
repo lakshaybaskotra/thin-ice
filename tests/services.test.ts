@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { bcs } from '@mysten/sui/bcs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { askAi, readOpinion } from '../lib/ai';
+import { askAi, models, readOpinion } from '../lib/ai';
 import { check } from '../lib/check';
 import { fingerprint } from '../lib/fingerprint';
 import { findLinks } from '../lib/links';
@@ -40,6 +40,13 @@ describe('AI', () => {
     expect((await askAi('a brand new message', []))!.summary).toBe('from the second');
     quiet.mockRestore(); usedUp = '';
     expect(calls).toEqual(['openai/gpt-oss-120b', 'openai/gpt-oss-20b']);
+  });
+  it('works with a Gemini key alone, or as the backup', () => {
+    vi.stubEnv('GEMINI_API_KEY', 'g');
+    expect(models().map((m) => m.model)).toEqual(['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']);
+    vi.stubEnv('AI_API_KEY', '');
+    expect(models().every((m) => m.key === 'g' && m.url.includes('googleapis.com'))).toBe(true);
+    vi.stubEnv('AI_API_KEY', 'test-key'); vi.stubEnv('GEMINI_API_KEY', '');
   });
   it('drops claims whose quote is not in the message', () => {
     const o = readOpinion('Lend me 30 sui', JSON.stringify({ level: 'danger', summary: 's', tactics: [{ id: 'urgency', quote: 'right now' }, { id: 'pay_first', quote: 'lend  ME 30' }] }))!;

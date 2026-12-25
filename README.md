@@ -41,7 +41,7 @@ The first version relied on rules. Tested on 32 new messages, it caught 5 of 16 
 
 - A pasted recovery phrase or private key is caught in the browser and never sent.
 - Screenshots are read in the browser. The picture is never uploaded.
-- Message text goes to the AI service you configure. This app does not save it. The AI's verdict, with the phrases it quoted, stays in server memory for repeat checks until the server restarts.
+- Message text goes to the AI service you configure. This app does not save it, but the provider may keep it. Google's free Gemini tier uses submitted text to improve its products. The AI's verdict, with the phrases it quoted, stays in server memory for repeat checks until the server restarts.
 - Before a report is published, names, handles, emails, phone numbers, wallet addresses and link paths are removed, and the reporter sees and edits the exact text.
 
 ## Limits
@@ -57,7 +57,7 @@ Needs Node 20.9 or newer.
 
 ```bash
 npm install
-cp .env.example .env.local   # add AI_API_KEY
+cp .env.example .env.local   # add AI_API_KEY (Groq) or GEMINI_API_KEY
 npm run dev                  # http://localhost:3000
 ```
 

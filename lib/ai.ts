@@ -6,15 +6,28 @@ import type { Level } from './verdict';
 
 export interface AiOpinion { level: Level; summary: string; pretendsToBe: string | null; findings: Finding[]; }
 
-// Any OpenAI-compatible service works. The default is Groq's free plan, which
-// limits each model separately, so a second model steps in when the first is
-// used up. AI_MODEL can list several, separated by commas.
-const config = () => ({
-  key: process.env.AI_API_KEY,
-  url: (process.env.AI_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/$/, ''),
-  models: (process.env.AI_MODEL || 'openai/gpt-oss-120b,openai/gpt-oss-20b').split(',').map((m) => m.trim()).filter(Boolean),
-});
-export const aiReady = () => Boolean(config().key);
+interface Model { url: string; key: string; model: string; effort?: 'low'; }
+
+const list = (value: string) => value.split(',').map((m) => m.trim()).filter(Boolean);
+
+/**
+ * Models to try, in order. Free plans limit each model separately, so the next
+ * one steps in when the first is used up. Set either key, or both.
+ */
+export function models(): Model[] {
+  const { AI_API_KEY, AI_BASE_URL, AI_MODEL, GEMINI_API_KEY, GEMINI_MODEL } = process.env;
+  const out: Model[] = [];
+  if (AI_API_KEY) { // Groq by default, or any OpenAI-compatible service
+    const url = (AI_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/$/, '');
+    for (const model of list(AI_MODEL || 'openai/gpt-oss-120b,openai/gpt-oss-20b'))
+      out.push({ url, key: AI_API_KEY, model, effort: AI_BASE_URL ? undefined : 'low' });
+  }
+  if (GEMINI_API_KEY)
+    for (const model of list(GEMINI_MODEL || 'gemini-3.8-flash,gemini-3.5-flash-lite'))
+      out.push({ url: 'https://generativelanguage.googleapis.com/v1beta/openai', key: GEMINI_API_KEY, model, effort: 'low' });
+  return out;
+}
+export const aiReady = () => models().length > 0;
 
 const SYSTEM = `You help ordinary crypto users on Sui decide whether a message they received is a scam.
 
@@ -64,15 +77,14 @@ export function readOpinion(message: string, reply: string): AiOpinion | null {
   };
 }
 
-async function askModel(model: string, message: string, links: Link[]): Promise<AiOpinion | null> {
-  const { key, url } = config();
+async function askModel({ url, key, model, effort }: Model, message: string, links: Link[]): Promise<AiOpinion | null> {
   try {
     const response = await fetch(`${url}/chat/completions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
       signal: AbortSignal.timeout(20_000),
       body: JSON.stringify({
-        model, temperature: 0, max_tokens: 2000, response_format: { type: 'json_object' },
+        model, temperature: 0, max_tokens: 3000, reasoning_effort: effort, response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: SYSTEM },
           { role: 'user', content: JSON.stringify({ message, links: links.map((l) => ({ address: l.host, finding: l.why })) }) },
@@ -95,12 +107,12 @@ const remembered = new Map<string, AiOpinion>();
 
 /** Returns null when no key is set or every model fails; the rules still answer. */
 export async function askAi(message: string, links: Link[]): Promise<AiOpinion | null> {
-  const { key, models } = config();
-  if (!key) return null;
+  const available = models();
+  if (!available.length) return null;
   const id = createHash('sha256').update(message).digest('hex');
   const known = remembered.get(id);
   if (known) return known;
-  for (const model of models) {
+  for (const model of available) {
     const opinion = await askModel(model, message, links);
     if (!opinion) continue;
     if (remembered.size >= 500) remembered.delete(remembered.keys().next().value!);
