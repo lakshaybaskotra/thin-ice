@@ -150,7 +150,7 @@ export function Checker() {
           <h1 ref={verdict} tabIndex={-1} className={`stamp ${outcome}`}>{VERDICT[outcome].stamp}</h1>
           <p className="plain-verdict">{VERDICT[outcome].plain}</p>
           <div className="actions">
-            {canReport && <button className="primary light" onClick={() => { setReporting(true); setTimeout(() => document.getElementById('file')?.scrollIntoView({ block: 'center' }), 60); }}>File this case</button>}
+            {canReport && <button className="primary light" onClick={() => { setReporting(true); document.querySelector('.report')?.scrollIntoView({ block: 'center' }); }}>File this case</button>}
             <button className="quiet" onClick={reset}>Try another message</button>
           </div>
         </div>
@@ -183,7 +183,7 @@ export function Checker() {
 
       <section className="land after">
         {outcome !== 'adjourned' && <Share {...trial} caseName={caseName} stamp={VERDICT[outcome].stamp} guilty={level === 'danger'} />}
-        <div className="file" id="file">
+        <div className="file">
           {canReport && !reporting && <><h3>File the case for everyone</h3>
             <p>Put it on Sui, and the next person who gets this DM sees it was already tried, even if the scammer rewrites it.</p>
             <button className="primary" onClick={() => setReporting(true)}>File this case</button></>}

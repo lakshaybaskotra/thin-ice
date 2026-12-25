@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { explorer, registryReady } from '@/lib/config';
 import { fingerprint } from '@/lib/fingerprint';
 import type { Link } from '@/lib/links';
@@ -15,6 +15,9 @@ export default function Report({ message, tactics, links, known }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [digest, setDigest] = useState('');
+  const form = useRef<HTMLDivElement>(null);
+  // It opens far below the button that asked for it, so bring it into view.
+  useEffect(() => { form.current?.scrollIntoView({ block: 'center' }); }, [digest]);
   const domain = links.find((l) => l.kind !== 'official' && l.kind !== 'open')?.domain ?? '';
 
   async function file() {
@@ -28,7 +31,7 @@ export default function Report({ message, tactics, links, known }: Props) {
   }
 
   if (digest) return (
-    <div className="report" role="status"><h3>{known ? 'Your vote counts' : 'Case filed'}</h3>
+    <div className="report" role="status" ref={form}><h3>{known ? 'Your vote counts' : 'Case filed'}</h3>
       <p>Anyone who gets this message, or a reworded copy, will now see it was already tried.</p>
       <p><a href={explorer('tx', digest)} target="_blank" rel="noreferrer">See it on Sui</a></p></div>
   );
@@ -36,7 +39,7 @@ export default function Report({ message, tactics, links, known }: Props) {
     <div className="report"><h3>The court office is not open yet</h3><p>The owner of this site still has to publish the Sui contract. Trials work without it.</p></div>
   );
   return (
-    <div className="report">
+    <div className="report" ref={form}>
       <h3>{known ? 'Join this case' : 'This will be public'}</h3>
       {known ? <p>This exact message is already on file. Your vote counts you as one more person who got it.</p> : <>
         <p>Names, handles, numbers and link paths were removed. Delete anything else you would not want online. It cannot be edited after you file it.</p>
