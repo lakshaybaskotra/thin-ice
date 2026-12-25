@@ -22,23 +22,53 @@ export const ROUNDS: Round[] = [
   { from: 'Mystery sender', text: 'Congrats, a free NFT is in your wallet. Visit the site written on it to turn it into 500 USDC.', scam: true, reveal: 'Surprise NFTs are flyers someone pushed under your door. Do not visit the flyer.' },
   { from: 'Tax Department?', text: 'Your crypto account is under investigation. Pay 0.8 ETH within 2 hours to avoid arrest.', scam: true, reveal: 'No tax office on earth works this fast.' },
   { from: 'Hackathon organizers', text: 'Submissions close at the end of the year. Use the form on our site. Entry is free.', scam: false, reveal: 'Legit. Also, have you submitted yet?' },
+  { from: 'Slush Security', text: 'Your wallet is not synced with the blockchain. Tap here to synchronize it or your balance may show as zero.', scam: true, reveal: 'Wallets do not need syncing by strangers. The only thing being synced is your money, with his.' },
+  { from: 'Block explorer', text: 'Transaction successful. You sent 5 SUI. Network fee: a tiny fraction of 1 SUI.', scam: false, reveal: 'A receipt. The most boring, beautiful document in crypto.' },
+  { from: 'Old school friend', text: 'Bro long time! I am in a meeting, can you send 200 USDC quickly? Will explain later.', scam: true, reveal: 'Call him. If he picks up confused, his account is having the meeting without him.' },
+  { from: 'Landlord', text: 'Rent is due on the 1st as usual. Same bank account as always.', scam: false, reveal: 'Painful, but legal.' },
+  { from: 'Meme coin dev', text: 'Contract is safe bro, trust me. Liquidity will be locked soon. Buy before we lock.', scam: true, reveal: '"Will be locked soon" is how people describe a door that is open.' },
+  { from: 'Open source maintainer', text: 'Thanks for your report! Please open an issue on GitHub so we can track it.', scam: false, reveal: 'They made you do paperwork. Definitely real.' },
+  { from: 'NFT collector', text: 'I want to buy your NFT for 900 SUI! For safety, please use my trusted middleman site.', scam: true, reveal: 'He trusts the site because he made it last night.' },
+  { from: 'Course teacher', text: 'Homework for Monday: write a Move module with one shared object. Ask in the group if you get stuck.', scam: false, reveal: 'Nobody has ever been scammed into doing homework.' },
+  { from: 'Verified ✅ Support', text: 'We noticed a problem with your withdrawal. Share the 6-digit code you just received to continue.', scam: true, reveal: 'That code is the key to your account. He is at the door asking you to turn it.' },
+  { from: 'Mom', text: 'Did you eat? Also what is a blockchain, your uncle is asking.', scam: false, reveal: 'Real. Answer the first question honestly and avoid the second.' },
+  { from: 'Trading bot', text: 'Deposit any amount and our AI doubles it in 6 hours. Withdraw any time*', scam: true, reveal: 'The asterisk says "any time except now, later, or ever".' },
+  { from: 'Conference organizer', text: 'We would like you to speak on our panel. The call for speakers is on our website, no fee to apply.', scam: false, reveal: 'No fee, public website. Your stage fright is the only danger.' },
+  { from: 'Friendly Investor', text: 'I love your project! Join this video call, but first update the meeting app from this file.', scam: true, reveal: 'He wants to invest in your computer.' },
+  { from: 'Wallet app', text: 'This transaction will move all of your SUI to an address you have never used. Are you sure?', scam: false, reveal: 'That is your wallet trying to save you. Listen to it for once.' },
+  { from: 'QR sticker at the cafe', text: 'Scan to win free crypto! Log in with your wallet to claim your coffee bonus.', scam: true, reveal: 'The coffee is three dollars. The bonus is everything else.' },
+  { from: 'Group admin', text: 'The pinned message has all official links. If a link is not there, it is not ours.', scam: false, reveal: 'An admin doing the job. Rare, but documented.' },
+  { from: 'Airdrop hunter', text: 'New meta: import this shared wallet, it has 3,000 USDC inside. You just need to add a little gas.', scam: true, reveal: 'You add the gas, a bot takes the gas. The 3,000 is scenery.' },
+  { from: 'Delivery company', text: 'Your parcel arrives tomorrow between 10 and 2. No payment is needed.', scam: false, reveal: 'Legit. The only lie is "between 10 and 2".' },
+  { from: 'Staking Desk', text: 'Your staked SUI has expired. Re-stake through our portal within 3 hours to keep your rewards.', scam: true, reveal: 'Staked SUI is not yogurt. It does not expire.' },
+  { from: 'Neighbour', text: 'Your car lights are on.', scam: false, reveal: 'Go. Now. We will wait.' },
 ];
 
 export const PER_DAY = 5;
 /** Days since the game started, in the player's own time zone. */
 export const dayNumber = (now = new Date()) => Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(2026, 11, 24)) / 86_400_000);
 
-/** Everyone gets the same five each day, and every card is used once before any repeats. */
-export function roundsFor(day: number): Round[] {
-  const days = ROUNDS.length / PER_DAY;
-  const cycle = Math.floor((day - 1) / days);
-  const order = ROUNDS.map((_, i) => i);
-  let seed = (cycle + 11) * 48271;
+function shuffled(seed: number): Round[] {
+  const order = [...ROUNDS];
   for (let i = order.length - 1; i > 0; i--) {
     seed = (seed * 48271) % 2147483647;
     const j = seed % (i + 1);
     [order[i], order[j]] = [order[j], order[i]];
   }
-  const start = (((day - 1) % days) + days) % days * PER_DAY;
-  return order.slice(start, start + PER_DAY).map((i) => ROUNDS[i]);
+  return order;
+}
+
+/**
+ * Everyone gets the same five each day, every card is used once before any
+ * repeats, and no day is all scams or all honest.
+ */
+export function roundsFor(day: number): Round[] {
+  const days = ROUNDS.length / PER_DAY;
+  const cycle = Math.floor((day - 1) / days);
+  const slice = (cards: Round[], n: number) => cards.slice(n * PER_DAY, (n + 1) * PER_DAY);
+  const mixed = (cards: Round[]) => Array.from({ length: days }, (_, n) => slice(cards, n).filter((r) => r.scam).length).every((n) => n > 0 && n < PER_DAY);
+  let seed = (cycle + 11) * 48271;
+  let cards = shuffled(seed);
+  while (!mixed(cards)) cards = shuffled(++seed);
+  return slice(cards, (((day - 1) % days) + days) % days);
 }

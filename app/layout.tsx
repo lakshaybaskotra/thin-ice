@@ -6,7 +6,10 @@ import '@fontsource/atkinson-hyperlegible/400.css';
 import '@fontsource/atkinson-hyperlegible/700.css';
 import './globals.css';
 
+const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 export const metadata: Metadata = {
+  metadataBase: new URL(host ? `https://${host}` : 'http://localhost:3000'),
+  twitter: { card: 'summary_large_image' },
   title: 'Thin Ice: put scam DMs on trial',
   description: 'Paste a suspicious crypto DM. AI checks if it is a scam, and a penguin judge hands down the sentence.',
 };
@@ -21,7 +24,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/icon.svg" alt="" width={34} height={34} />Thin Ice
           </Link>
-          <nav aria-label="Main"><Link href="/">Start a trial</Link><Link href="/jury">Jury Duty</Link><Link href="/cases">Case files</Link></nav>
+          <nav aria-label="Main"><Link href="/">Start a trial</Link><Link href="/jury">Jury Duty</Link><Link href="/cases">Case files</Link><Link href="/help">First aid</Link></nav>
         </header>
         {children}
         <footer className="foot">

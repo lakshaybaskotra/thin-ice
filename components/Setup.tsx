@@ -28,9 +28,9 @@ function Steps() {
     setBusy(false);
   }
 
+  if (registryReady) return <p>The court office is open. This site uses contract <code>{PACKAGE_ID}</code>.</p>;
   return (
     <>
-      {registryReady && <p>This site already uses contract <code>{PACKAGE_ID}</code>. Publishing again creates a separate, empty list.</p>}
       <ol className="steps">
         <li>Switch your wallet to {NETWORK} and get free test SUI at <a href="https://faucet.sui.io" target="_blank" rel="noreferrer">faucet.sui.io</a>.</li>
         <li><p>Connect it and publish.</p><div className="actions"><ConnectButton />{account && !ids && <button className="primary" disabled={busy} onClick={publish}>{busy ? 'Publishing…' : 'Publish the contract'}</button>}</div></li>

@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { bcs } from '@mysten/sui/bcs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { askAi, models, readOpinion } from '../lib/ai';
+import { askAi, firstAnswer, models, readOpinion } from '../lib/ai';
 import { check } from '../lib/check';
 import { fingerprint } from '../lib/fingerprint';
 import { findLinks } from '../lib/links';
@@ -40,9 +40,15 @@ describe('AI', () => {
     quiet.mockRestore(); usedUp = '';
     expect(calls).toEqual(['openai/gpt-oss-120b', 'openai/gpt-oss-20b']);
   });
+  it('does not wait for a slow model', async () => {
+    const after = (ms: number, v: string | null) => (stop: AbortSignal) => new Promise<string | null>((r) => { const t = setTimeout(() => r(v), ms); stop.addEventListener('abort', () => { clearTimeout(t); r(null); }); });
+    expect(await firstAnswer([after(5000, 'slow'), after(5, 'fast')], 20)).toBe('fast');
+    expect(await firstAnswer([after(1, null), after(1, null)], 1000)).toBeNull();
+    expect(await firstAnswer([after(40, 'first'), after(500, 'second')], 10)).toBe('first');
+  });
   it('works with a Gemini key alone, or as the backup', () => {
     vi.stubEnv('GEMINI_API_KEY', 'g');
-    expect(models().map((m) => m.model)).toEqual(['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']);
+    expect(models().map((m) => m.model)).toEqual(['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'gemini-3.5-flash-lite', 'gemini-3.8-flash']);
     vi.stubEnv('AI_API_KEY', '');
     expect(models().every((m) => m.key === 'g' && m.url.includes('googleapis.com'))).toBe(true);
     vi.stubEnv('AI_API_KEY', 'test-key'); vi.stubEnv('GEMINI_API_KEY', '');

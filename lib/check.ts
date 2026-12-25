@@ -33,7 +33,7 @@ export async function check(message: string, lang: Lang = 'english'): Promise<Ch
   const agrees = ai && (ai.level === 'clear') === (level === 'clear');
   return {
     level, links, community, findings: shown,
-    trial: (agrees && ai.trial) || cannedTrial(message, level, [...new Set(shown.map((f) => f.tactic))], lang),
+    trial: (agrees && ai.trial) || cannedTrial(message, level, [...new Set(shown.map((f) => f.tactic))], lang, Boolean(ai)),
     ai: ai && agrees ? { summary: ai.summary, pretendsToBe: ai.pretendsToBe } : null,
   };
 }

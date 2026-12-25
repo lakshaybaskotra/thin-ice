@@ -23,6 +23,9 @@ describe('jury duty', () => {
       expect(new Set(seen).size).toBe(ROUNDS.length);
     }
   });
+  it('mixes scams and honest messages every day', () => {
+    for (let d = 1; d <= 40; d++) { const n = roundsFor(d).filter((r) => r.scam).length; expect(n, `day ${d}`).toBeGreaterThan(0); expect(n, `day ${d}`).toBeLessThan(PER_DAY); }
+  });
   it('starts on December 25 and moves on at local midnight', () => {
     expect(dayNumber(new Date(2026, 11, 25, 23, 59))).toBe(1);
     expect(dayNumber(new Date(2026, 11, 26, 0, 1))).toBe(2);

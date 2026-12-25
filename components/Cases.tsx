@@ -2,6 +2,7 @@
 import { useCurrentAccount } from '@mysten/dapp-kit-react';
 import { useCallback, useEffect, useState } from 'react';
 import { explorer, WALRUS_AGGREGATOR } from '@/lib/config';
+import { redact } from '@/lib/redact';
 import { fromBits, tactic } from '@/lib/tactics';
 import { voteTx } from '@/lib/transactions';
 import { ConnectButton, dAppKit, explain, Wallet } from './wallet';
@@ -19,7 +20,9 @@ function Item({ row, refresh }: { row: Row; refresh: () => void }) {
     if (!/^[\w-]{20,64}$/.test(row.blobId)) return setText('');
     const stop = new AbortController();
     fetch(`${WALRUS_AGGREGATOR}/v1/blobs/${row.blobId}`, { signal: stop.signal })
-      .then((r) => (r.ok ? r.json() : null)).then((d) => setText(typeof d?.text === 'string' ? d.text : ''))
+      .then((r) => (r.ok && Number(r.headers.get('content-length') ?? 0) < 20_000 ? r.json() : null))
+      // Anyone can file a case without going through this site, so clean the text again before showing it.
+      .then((d) => setText(d?.format === 'thin-ice/1' && typeof d.text === 'string' ? redact(d.text) : ''))
       .catch(() => { if (!stop.signal.aborted) setText(''); });
     return () => stop.abort();
   }, [row.blobId]);
@@ -66,7 +69,7 @@ function List() {
   if (!data.ready) return <p>The Sui contract for this site has not been published yet, so there is nothing to list. Trials work without it.</p>;
   if (!data.patterns.length) return <p>No cases yet. Put a scam DM on trial and choose “File this case” to open the first one.</p>;
   return <><div className="actions"><ConnectButton /><span className="note">Connect a wallet to join the jury. One vote per case.</span></div>
-    <ul className="list">{data.patterns.map((p) => <Item key={p.id} row={p} refresh={() => load(true)} />)}</ul></>;
+    <ul className="list">{data.patterns.filter((p) => p.disputes <= p.reports).map((p) => <Item key={p.id} row={p} refresh={() => load(true)} />)}</ul></>;
 }
 
 export default function Cases() { return <Wallet><List /></Wallet>; }

@@ -7,7 +7,7 @@ import type { Level } from './verdict';
 
 export interface AiOpinion { level: Level; summary: string; pretendsToBe: string | null; findings: Finding[]; trial: Trial | null; }
 
-interface Model { url: string; key: string; model: string; effort?: 'low'; }
+interface Model { url: string; key: string; model: string; effort?: 'low' | 'minimal'; }
 
 const list = (value: string) => value.split(',').map((m) => m.trim()).filter(Boolean);
 
@@ -24,8 +24,8 @@ export function models(): Model[] {
       out.push({ url, key: AI_API_KEY, model, effort: AI_BASE_URL ? undefined : 'low' });
   }
   if (GEMINI_API_KEY)
-    for (const model of list(GEMINI_MODEL || 'gemini-3.8-flash,gemini-3.5-flash-lite'))
-      out.push({ url: 'https://generativelanguage.googleapis.com/v1beta/openai', key: GEMINI_API_KEY, model, effort: 'low' });
+    for (const model of list(GEMINI_MODEL || 'gemini-3.5-flash-lite,gemini-3.8-flash'))
+      out.push({ url: 'https://generativelanguage.googleapis.com/v1beta/openai', key: GEMINI_API_KEY, model, effort: 'minimal' });
   return out;
 }
 export const aiReady = () => models().length > 0;
@@ -53,7 +53,7 @@ The reader sees your answer as a comedy court case in front of Justice Brrr, a g
 - "defence": one short sentence from the scammer's terrible lawyer, making a ridiculous excuse for this exact message.
 - "judge": two short sentences from Justice Brrr taking the scam apart, as sharp as a stand-up comic. Use a specific detail from the message: its excuse, its deadline, its fake link, its confidence. A line that fits any scam is a failed line.
 - "sentence": one absurd, harmless punishment that suits the crime, at most 16 words. Everyday annoyances are funnier than suffering.
-- Aim only at the scammer's plan and laziness. Never mock the reader or people who fell for it, and never joke about nationality, religion, gender, looks, accent or grammar. No slurs, no violence, no real people, no links.
+- Aim only at the scammer's plan and laziness. Never mock the reader or people who fell for it, and never joke about poverty, nationality, religion, gender, looks, accent or grammar. No slurs, no violence, no links, and never name a real person, living or dead.
 - If the level is clear, the case is dismissed: the lawyer is bored, and the judge teases the reader for being this careful and tells them to keep it up.
 The comedy never changes the level.
 
@@ -92,12 +92,12 @@ export function readOpinion(message: string, reply: string): AiOpinion | null {
   };
 }
 
-async function askModel({ url, key, model, effort }: Model, message: string, links: Link[], lang: Lang): Promise<AiOpinion | null> {
+async function askModel({ url, key, model, effort }: Model, message: string, links: Link[], lang: Lang, stop: AbortSignal): Promise<AiOpinion | null> {
   try {
     const response = await fetch(`${url}/chat/completions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.any([AbortSignal.timeout(18_000), stop]),
       body: JSON.stringify({
         model, temperature: 0.6, max_tokens: 3000, reasoning_effort: effort, response_format: { type: 'json_object' },
         messages: [
@@ -110,7 +110,7 @@ async function askModel({ url, key, model, effort }: Model, message: string, lin
     const body = await response.json();
     return readOpinion(message, body?.choices?.[0]?.message?.content ?? '');
   } catch (error) {
-    console.error(`${model} failed:`, error instanceof Error ? error.message : error);
+    if (!stop.aborted) console.error(`${model} failed:`, error instanceof Error ? error.message : error);
     return null;
   }
 }
@@ -127,12 +127,32 @@ export async function askAi(message: string, links: Link[], lang: Lang = 'englis
   const id = createHash('sha256').update(`${lang}:${message}`).digest('hex');
   const known = remembered.get(id);
   if (known) return known;
-  for (const model of available) {
-    const opinion = await askModel(model, message, links, lang);
-    if (!opinion) continue;
+  const opinion = await firstAnswer(available.map((model) => (stop) => askModel(model, message, links, lang, stop)));
+  if (opinion) {
     if (remembered.size >= 500) remembered.delete(remembered.keys().next().value!);
     remembered.set(id, opinion);
-    return opinion;
   }
-  return null;
+  return opinion;
+}
+
+/**
+ * Asks one model, and brings in the next when it fails or takes too long.
+ * The first good answer wins and the rest are cancelled. Exported for tests.
+ */
+export function firstAnswer<T>(tries: ((stop: AbortSignal) => Promise<T | null>)[], patienceMs = 5_000): Promise<T | null> {
+  const stop = new AbortController();
+  return new Promise((done) => {
+    let next = 0, running = 0, timer: ReturnType<typeof setTimeout> | undefined;
+    const start = () => {
+      clearTimeout(timer);
+      if (next >= tries.length) { if (!running) done(null); return; }
+      running++;
+      tries[next++](stop.signal).then((answer) => {
+        running--;
+        if (answer) { clearTimeout(timer); done(answer); stop.abort(); } else start();
+      });
+      timer = setTimeout(start, patienceMs);
+    };
+    start();
+  });
 }

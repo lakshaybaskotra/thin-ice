@@ -1,5 +1,6 @@
 'use client';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import type { CheckResult } from '@/lib/check';
 import { VERDICT, type Lang } from '@/lib/court';
@@ -11,6 +12,7 @@ import { containsSecret } from '@/lib/secrets';
 import { tactic, type TacticId } from '@/lib/tactics';
 import { Floe } from './Floe';
 import { Judge } from './Judge';
+import { Listen } from './Listen';
 import { Share } from './Share';
 
 const Report = dynamic(() => import('./Report'), { ssr: false, loading: () => <p>Loading…</p> });
@@ -24,14 +26,17 @@ const EXAMPLES = [
   { name: 'An innocent message', text: 'gm! Are you coming to the community call tonight? We are showing the new demo, no need to prepare anything.' },
 ];
 
+const WAITING = ['Justice Brrr is putting on his wig…', 'The lawyer is inventing an excuse…', 'The jury is asking for snacks…', 'Somebody is waking up the judge…'];
+
 const NEXT: Record<string, string[]> = {
   danger: ['Do not reply, click or sign anything.', 'Block and report the sender where you got it.'],
   caution: ['Find the project’s website yourself and ask there.', 'Do not use the links or contacts in this message.'],
+  adjourned: ['Try again in a minute.', 'Until then, treat it as suspicious: do not click, sign or send anything.'],
   clear: ['If it later asks for money, a signature or your recovery phrase, bring it back to court.'],
 };
 
 function nameCase(message: string, result: Result): string {
-  if (result.level === 'clear') return 'The People v. An Innocent Message';
+  if (result.level === 'clear') return result.ai ? 'The People v. An Innocent Message' : 'The People v. A Message Nobody Has Judged Yet';
   const claimed = result.ai?.pretendsToBe;
   const text = fold(message).text;
   const brand = claimed && !findLinks(claimed).length ? claimed : Object.entries(BRANDS).find(([key]) => new RegExp(`\\b${key}\\b`).test(text))?.[1];
@@ -45,11 +50,18 @@ export function Checker() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<'' | 'checking' | 'reading'>('');
   const [reporting, setReporting] = useState(false);
+  const [waited, setWaited] = useState(0);
   const file = useRef<HTMLInputElement>(null);
   const verdict = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => { try { if (localStorage.getItem('court-language') === 'hinglish') setLang('hinglish'); } catch { /* storage is off */ } }, []);
   useEffect(() => { if (result) { verdict.current?.focus({ preventScroll: true }); document.getElementById('court')?.scrollIntoView({ block: 'start' }); } }, [result]);
+
+  useEffect(() => {
+    if (busy !== 'checking') return setWaited(0);
+    const timer = setInterval(() => setWaited((n) => n + 1), 2600);
+    return () => clearInterval(timer);
+  }, [busy]);
 
   function speak(next: Lang) { setLang(next); try { localStorage.setItem('court-language', next); } catch { /* storage is off */ } }
 
@@ -100,7 +112,7 @@ export function Checker() {
         <textarea id="message" rows={5} maxLength={LIMIT} value={message} onChange={(e) => setMessage(e.target.value)} disabled={busy !== ''}
           placeholder="Paste the DM, email or link. You can paste a screenshot too." aria-describedby="problem" />
         <div className="actions">
-          <button className="primary" disabled={busy !== ''}>{busy === 'checking' ? 'Court is in session…' : 'Start the trial'}</button>
+          <button className="primary" disabled={busy !== ''}>{busy === 'checking' ? 'In session…' : 'Start the trial'}</button>
           <button type="button" className="quiet" disabled={busy !== ''} onClick={() => file.current?.click()}>{busy === 'reading' ? 'Reading the picture…' : 'Use a screenshot'}</button>
           <input ref={file} type="file" accept="image/*" hidden onChange={(e) => readScreenshot(e.target.files?.[0])} />
           <fieldset className="lang"><legend>Judge speaks</legend>
@@ -108,6 +120,7 @@ export function Checker() {
           </fieldset>
         </div>
       </form>
+      <p role="status" className="waiting">{busy === 'checking' && WAITING[waited % WAITING.length]}</p>
       <p id="problem" role="alert" className="problem">{error}</p>
       <div className="examples"><span>No scams today? Try one of ours:</span>
         {EXAMPLES.map((e) => <button key={e.name} disabled={busy !== ''} onClick={() => run(e.text)}>{e.name}</button>)}
@@ -116,6 +129,7 @@ export function Checker() {
   );
 
   const { level, trial } = result;
+  const outcome = level === 'clear' && !result.ai ? 'adjourned' : level;
   const tactics = ([...new Set(result.findings.map((f) => f.tactic))] as TacticId[]).sort((a, b) => tactic(b).weight - tactic(a).weight);
   const top = result.community[0];
   const canReport = level !== 'clear' && wordCount(message) >= MIN_WORDS;
@@ -126,10 +140,10 @@ export function Checker() {
       <section className="water trial">
         <div className="ruling">
           <p className="case">{caseName}</p>
-          <h1 ref={verdict} tabIndex={-1} className={`stamp ${level}`}>{VERDICT[level].stamp}</h1>
-          <p className="plain-verdict">{VERDICT[level].plain}</p>
+          <h1 ref={verdict} tabIndex={-1} className={`stamp ${outcome}`}>{VERDICT[outcome].stamp}</h1>
+          <p className="plain-verdict">{VERDICT[outcome].plain}</p>
         </div>
-        <Judge mood={level} />
+        <Judge mood={outcome === 'adjourned' ? 'caution' : level} />
         <Floe message={message} findings={result.findings} level={level} />
       </section>
 
@@ -145,17 +159,19 @@ export function Checker() {
           {top && <p className="community"><strong>{top.reports} {top.reports === 1 ? 'wallet has' : 'wallets have'} already filed this case.</strong>{' '}
             {top.similarity === 1 ? 'It is the same message.' : top.sameDomain ? 'It uses the same site.' : `It is ${Math.round(top.similarity * 100)}% similar to one on file.`}
             {top.disputes > 0 && ` ${top.disputes} voted not guilty.`}</p>}
-          <div className="next"><h3>What to do now</h3><ul>{NEXT[level].map((t) => <li key={t}>{t}</li>)}</ul></div>
+          <div className="next"><h3>What to do now</h3><ul>{NEXT[outcome].map((t) => <li key={t}>{t}</li>)}</ul>
+            {level !== 'clear' && <p className="aid-link"><Link href="/help">Already clicked, signed or sent something? Get first aid.</Link></p>}</div>
         </div>
         <div className="transcript">
           <div className="lawyer"><h3>{level === 'danger' ? 'The scammer’s lawyer' : 'The message’s lawyer'}</h3><p>“{trial.defence}”</p></div>
           <div className="bench"><h3>Justice Brrr</h3><p>{trial.judge}</p></div>
           <div className="sentence"><h3>Sentence</h3><p>{trial.sentence}</p></div>
+          <Listen trial={trial} />
         </div>
       </section>
 
       <section className="land after">
-        <Share {...trial} caseName={caseName} stamp={VERDICT[level].stamp} guilty={level === 'danger'} />
+        {outcome !== 'adjourned' && <Share {...trial} caseName={caseName} stamp={VERDICT[outcome].stamp} guilty={level === 'danger'} />}
         <div className="file">
           {canReport && !reporting && <><h3>File the case for everyone</h3>
             <p>Put it on Sui, and the next person who gets this DM sees it was already tried, even if the scammer rewrites it.</p>

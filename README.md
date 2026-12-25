@@ -28,6 +28,8 @@ The joke also happens to be the design. Every part of the court does a real job:
 - **Start a trial.** Paste text or a screenshot. The judge speaks English or Hinglish.
 - **Share the ruling.** Every trial makes a picture sized for X.
 - **File the case.** The next person who gets that DM sees it was already tried, even if the scammer rewrote it and changed the link.
+- **Hear it.** The browser reads the trial aloud, with a squeaky lawyer and a very slow judge.
+- **Get first aid.** Clear steps, without jokes, for anyone who already clicked, signed, shared or paid.
 - **Report for Jury Duty.** Five messages a day, the same for everyone. Spot the scams, keep your streak, post your score.
 
 ## How a verdict is made
@@ -55,6 +57,14 @@ An earlier version relied on rules alone. On 32 new messages it caught 5 of 16 s
 - Links are never opened.
 - Message text goes to the AI service you configure. This app does not save it, but the provider may keep it. Google's free Gemini tier uses submitted text to improve its products. The verdict, with the phrases it quoted, stays in server memory for repeat checks until the server restarts.
 - Before a case is filed, names, handles, emails, phone numbers, wallet addresses and link paths are removed, and you see and edit the exact text.
+
+## Security
+
+- If the AI does not answer, the court is adjourned. A message is never called innocent on the basic check alone.
+- The API refuses requests sent from other websites, limits each visitor, and rejects oversized input.
+- A content security policy limits the page to this site, the Sui testnet node, Walrus and the Slush wallet.
+- Case files are treated as hostile: anyone can write to Walrus and Sui directly, so stored text is cleaned again before it is shown, and cases the jury rejects are hidden.
+- The AI's own words may not contain links, and its quotes must exist in the message.
 
 ## Limits
 

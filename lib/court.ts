@@ -69,13 +69,21 @@ const DISMISSED: Record<Lang, Trial[]> = {
   ],
 };
 
-export function cannedTrial(message: string, level: Level, tactics: TacticId[], lang: Lang): Trial {
+const ADJOURNED: Record<Lang, Trial> = {
+  english: { defence: 'No judge, no crime. That is how it works, right?', judge: 'I am not in court right now, so nobody has properly judged this message. Do not take my empty chair as a yes.', sentence: 'Everyone waits. Try again in a minute.' },
+  hinglish: { defence: 'Judge nahi, toh jurm bhi nahi. Hai na?', judge: 'Main abhi court mein nahi hoon, toh is message ko kisi ne theek se jaancha nahi hai. Khaali kursi ko haan mat samajhna.', sentence: 'Sab intezaar karo. Ek minute mein phir try karna.' },
+};
+
+/** `tried` is false when the AI gave no opinion. */
+export function cannedTrial(message: string, level: Level, tactics: TacticId[], lang: Lang, tried = true): Trial {
+  if (level === 'clear' && !tried) return ADJOURNED[lang];
   if (level === 'clear') return DISMISSED[lang][message.length % 2];
   return SCRIPTS.find(([id]) => tactics.includes(id))?.[1][lang] ?? HELD[lang];
 }
 
-export const VERDICT: Record<Level, { stamp: string; plain: string }> = {
+export const VERDICT: Record<Level | 'adjourned', { stamp: string; plain: string }> = {
   danger: { stamp: 'Guilty', plain: 'This looks like a scam.' },
   caution: { stamp: 'Held for questioning', plain: 'It could be honest, but it has warning signs.' },
+  adjourned: { stamp: 'Court adjourned', plain: 'The AI judge did not answer, so this message has not had a real trial. The basic check found nothing, but it misses a lot.' },
   clear: { stamp: 'Case dismissed', plain: 'Nothing here matches a scam. That is not proof it is safe.' },
 };
