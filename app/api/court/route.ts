@@ -1,7 +1,7 @@
 import { SuiGrpcClient } from '@mysten/sui/grpc';
 import { isValidSuiAddress } from '@mysten/sui/utils';
 import { clerk, sponsor, storeEvidence } from '@/lib/clerk';
-import { GRPC_URL, NETWORK } from '@/lib/config';
+import { GRPC_URL, NETWORK, registryReady } from '@/lib/config';
 import { allowed, DAY, refusal, visitor } from '@/lib/limit';
 import { containsSecret } from '@/lib/secrets';
 import { reportTx, voteTx } from '@/lib/transactions';
@@ -16,6 +16,7 @@ let health: { at: number; body: object } | null = null;
 
 /** Is the office open, how much is left for fees, and what does one filing cost right now? */
 export async function GET() {
+  if (!registryReady) return Response.json({ open: false, works: false });
   const key = clerk();
   if (health && Date.now() - health.at < 30_000) return Response.json(health.body);
   const client = new SuiGrpcClient({ network: NETWORK, baseUrl: GRPC_URL });
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
 
   const who = visitor(request);
   if (!allowed(`court:${who}`, 6)) return refuse('That was a lot of paperwork. Wait a minute and try again.', 429);
-  if (!allowed(`court-day:${who}`, 40, DAY) || !allowed('court-all', 500, DAY)) return refuse('The clerk has gone home for today. Come back tomorrow.', 429);
+  if (!allowed(`court-day:${who}`, 40, DAY) || !allowed('court-all', Number(process.env.COURT_DAILY_FILINGS) || 300, DAY)) return refuse('The clerk has gone home for today. Come back tomorrow.', 429);
 
   try {
     if (body.action === 'vote') return Response.json(await sponsor(voteTx(patternId, body.guilty === true), body.sender, key));

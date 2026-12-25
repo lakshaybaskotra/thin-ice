@@ -1,11 +1,12 @@
 'use client';
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import { useEffect, useState } from 'react';
-import { explorer, PACKAGE_ID, registryReady } from '@/lib/config';
-import { testnet } from '@/lib/pass';
-import { publishTx } from '@/lib/transactions';
+import { explorer, NETWORK, PACKAGE_ID, registryReady } from '@/lib/config';
+import { suiClient } from '@/lib/pass';
+import { lockTx, publishTx } from '@/lib/transactions';
 
-const KEY = 'court-clerk';
+const KEY = `court-clerk${NETWORK === 'mainnet' ? '-mainnet' : ''}`;
+const real = NETWORK === 'mainnet';
 const sui = (mist: string | bigint) => (Number(mist) / 1e9).toLocaleString(undefined, { maximumFractionDigits: 3 });
 const reason = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 300);
 type Ids = { pkg: string; registry: string };
@@ -31,23 +32,45 @@ export default function Setup() {
     if (registryReady) { fetch('/api/court').then((r) => r.json()).then(setOffice).catch(() => setError('Could not reach the court office. Reload the page.')); return; }
     const nobody = `0x${'7'.repeat(64)}`;
     const rehearsal = publishTx(nobody);
-    rehearsal.setSender(nobody);
-    testnet().simulateTransaction({ transaction: rehearsal, include: { effects: true }, checksEnabled: false })
+    suiClient().simulateTransaction({ transaction: rehearsal, include: { effects: true }, checksEnabled: false })
       .then((r) => {
         if (r.$kind === 'FailedTransaction') return setCost(`The rehearsal failed: ${r.FailedTransaction.status.error?.message ?? 'unknown reason'}`);
         const g = r.Transaction.effects.gasUsed;
         const total = BigInt(g.computationCost) + BigInt(g.storageCost);
         setNeeded(total + total / 10n + 300_000_000n);
-        setCost(`Rehearsal passed. Publishing costs about ${sui(total)} testnet SUI (${sui(g.computationCost)} to run, ${sui(g.storageCost)} to store).`);
+        setCost(`Rehearsal passed. Publishing costs about ${sui(total)} SUI (${sui(g.computationCost)} to run, ${sui(g.storageCost)} to store).`);
       }).catch((e) => setCost(`The rehearsal could not run: ${reason(e)}`));
   }, []);
+
+  // A contract published by an older version of this page can still be upgraded by the clerk.
+  const [cap, setCap] = useState<string | null>(null);
+  useEffect(() => {
+    if (!registryReady || !clerk) return;
+    suiClient().listOwnedObjects({ owner: clerk.toSuiAddress(), type: '0x2::package::UpgradeCap', include: { content: true } }).then((page) => {
+      // An UpgradeCap starts with its own id, followed by the id of the package it controls.
+      const wanted = PACKAGE_ID.slice(2);
+      const mine = page.objects.find((o) => Array.from(o.content.slice(32, 64), (b) => b.toString(16).padStart(2, '0')).join('') === wanted);
+      setCap(mine?.objectId ?? null);
+    }).catch(() => { /* the rest of the page still works */ });
+  }, [clerk]);
+
+  async function lock() {
+    if (!clerk || !cap) return;
+    setBusy(true); setError('');
+    try {
+      const sent = await clerk.signAndExecuteTransaction({ transaction: lockTx(address, cap), client: suiClient() });
+      if (sent.FailedTransaction) throw new Error(sent.FailedTransaction.status.error?.message ?? 'The network refused it.');
+      setCap(null); setNote('Locked. Nobody can change this contract any more.');
+    } catch (e) { setError(`It was not locked. ${reason(e)}`); }
+    setBusy(false);
+  }
 
   const save = (key: Ed25519Keypair, found: Ids | null) => localStorage.setItem(KEY, JSON.stringify({ secret: key.getSecretKey(), ids: found }));
   const address = clerk?.toSuiAddress() ?? '';
 
   async function check(owner = address) {
     setError('');
-    try { setBalance((await testnet().getBalance({ owner })).balance.balance); } catch (e) { setError(`Could not read the balance: ${reason(e)}`); }
+    try { setBalance((await suiClient().getBalance({ owner })).balance.balance); } catch (e) { setError(`Could not read the balance: ${reason(e)}`); }
   }
   useEffect(() => { if (address) check(address); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [address]);
 
@@ -61,8 +84,8 @@ export default function Setup() {
     if (!clerk) return;
     setBusy(true); setError('');
     try {
-      const client = testnet();
-      const tx = publishTx(address); tx.setSender(address);
+      const client = suiClient();
+      const tx = publishTx(address);
       const sent = await clerk.signAndExecuteTransaction({ transaction: tx, client });
       if (sent.FailedTransaction) throw new Error(sent.FailedTransaction.status.error?.message ?? 'The network refused it.');
       const done = await client.waitForTransaction({ digest: sent.Transaction!.digest, include: { effects: true, objectTypes: true } });
@@ -82,7 +105,10 @@ export default function Setup() {
     if (!office) return <p>{error || 'Checking the court office…'}</p>;
     if (office.open) {
       const left = office.balance && office.fee && BigInt(office.fee) > 0n ? Number(BigInt(office.balance) / BigInt(office.fee)) : null;
-      return <><p>The court office is open. See the {contract}.</p>{office.clerk && <p>The clerk has {sui(office.balance ?? '0')} testnet SUI{left !== null && `, enough for about ${left.toLocaleString()} filings`}. Top it up free at <a href={`https://faucet.sui.io/?address=${office.clerk}`} target="_blank" rel="noreferrer">faucet.sui.io</a>.</p>}</>;
+      return <><p>The court office is open. See the {contract}.</p>{office.clerk && <p>The clerk has {sui(office.balance ?? '0')} SUI{left !== null && `, enough for about ${left.toLocaleString()} filings`}. {real ? `Top it up by sending SUI to ${office.clerk}.` : <>Top it up free at <a href={`https://faucet.sui.io/?address=${office.clerk}`} target="_blank" rel="noreferrer">faucet.sui.io</a>.</>}</p>}
+        {cap && <><h2>Lock the contract</h2><p>Right now the clerk’s key could still replace this contract with a new version. Locking it gives that up for ever, so the promise that nobody can change a case is really true. This cannot be undone. Filing keeps working.</p>
+          <div className="actions"><button className="primary" disabled={busy} onClick={lock}>{busy ? 'Locking…' : 'Lock it for ever'}</button></div></>}
+        <p role="status" className="note">{note}</p><p role="alert" className="problem">{error}</p></>;
     }
     return <>
       <p>The {contract} is published. One thing is left: the clerk’s key.</p>
@@ -95,11 +121,11 @@ export default function Setup() {
   const funded = balance !== null && BigInt(balance) >= needed;
   return (
     <>
-      <p className="note">{cost || 'Rehearsing on testnet…'}</p>
+      <p className="note">{cost || `Rehearsing on ${NETWORK}…`}</p>
       <ol className="steps">
-        <li><strong>Hire a clerk.</strong> This makes a testnet key in this browser. It pays the small fees for your visitors.
+        <li><strong>Hire a clerk.</strong> This makes a new key in this browser. It pays the small fees for your visitors.
           {!clerk ? <div className="actions"><button className="primary" onClick={hire}>Hire the clerk</button></div> : <pre>{address}</pre>}</li>
-        <li><strong>Send it testnet SUI.</strong> It needs at least {sui(needed)} SUI. Get some free at <a href={`https://faucet.sui.io/${address ? `?address=${address}` : ''}`} target="_blank" rel="noreferrer">faucet.sui.io</a>, or send it from inside your own wallet with the network set to Testnet. Do not connect the wallet to this site.
+        <li><strong>Send it SUI.</strong> It needs at least {sui(needed)} SUI on {NETWORK}. {real ? 'This is real money, and it cannot be refunded once spent. ' : 'It is free at '}{!real && <a href={`https://faucet.sui.io/${address ? `?address=${address}` : ''}`} target="_blank" rel="noreferrer">faucet.sui.io</a>}{!real && ', or '}{real ? 'Send' : 'send'} it from inside your own wallet with the network set to {NETWORK}. Do not connect the wallet to this site.
           {clerk && <div className="actions"><button className="quiet" onClick={() => copy(address, 'Address copied.')}>Copy the address</button><button className="quiet" onClick={() => check()}>Check the balance</button><span>{balance === null ? '' : `${sui(balance)} SUI`}</span></div>}</li>
         <li><strong>Publish the contract.</strong>
           {clerk && !ids && <div className="actions"><button className="primary" disabled={busy || !funded} onClick={publish}>{busy ? 'Publishing…' : 'Publish'}</button>{!funded && <span className="note">Needs at least {sui(needed)} SUI first.</span>}</div>}

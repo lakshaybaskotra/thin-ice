@@ -26,9 +26,22 @@ export function voteTx(patternId: Uint8Array, isScam: boolean, packageId = PACKA
   return tx;
 }
 
+/**
+ * Publishes the contract and gives up the right to upgrade it in the same
+ * transaction, so nobody, including whoever published it, can change the rules later.
+ */
 export function publishTx(sender: string): Transaction {
   const tx = new Transaction();
+  tx.setSender(sender);
   const [upgradeCap] = tx.publish({ modules: contract.modules, dependencies: contract.dependencies });
-  tx.transferObjects([upgradeCap], sender);
+  tx.moveCall({ target: '0x2::package::make_immutable', arguments: [upgradeCap] });
+  return tx;
+}
+
+/** Gives up the upgrade right of a contract that was published without doing so. */
+export function lockTx(sender: string, upgradeCapId: string): Transaction {
+  const tx = new Transaction();
+  tx.setSender(sender);
+  tx.moveCall({ target: '0x2::package::make_immutable', arguments: [tx.object(upgradeCapId)] });
   return tx;
 }

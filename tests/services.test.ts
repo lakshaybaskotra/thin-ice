@@ -116,7 +116,8 @@ describe('registry', () => {
     expect(call.commands[0].MoveCall).toMatchObject({ module: 'registry', function: 'report' });
     const pure = call.inputs.flatMap((i: any) => (i.Pure ? [i.Pure.bytes] : []));
     expect(Uint8Array.from(bcs.byteVector().fromBase64(pure[0]))).toEqual(id);
-    expect(publishTx(me).getData().commands.map((c) => c.$kind)).toEqual(['Publish', 'TransferObjects']);
+    expect(publishTx(me).getData().commands.map((c) => c.$kind)).toEqual(['Publish', 'MoveCall'])
+    expect(publishTx(me).getData().commands[1].MoveCall).toMatchObject({ module: 'package', function: 'make_immutable' });
   });
 });
 

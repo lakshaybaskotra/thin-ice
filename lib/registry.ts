@@ -41,27 +41,36 @@ export function replay(reported: Uint8Array[], voted: Uint8Array[]): Pattern[] {
   return [...patterns.values()].sort((a, b) => b.createdMs - a.createdMs);
 }
 
-async function allEvents(client: SuiGrpcClient, name: string): Promise<Uint8Array[]> {
-  const out: Uint8Array[] = [];
-  let after: string | undefined;
-  for (let page = 0; page < 40; page++) {
-    const result = await client.listEvents({ filter: { eventType: `${PACKAGE_ID}::registry::${name}` }, order: 'ascending', limit: 50, after });
-    out.push(...result.events.map((e) => e.bcs));
-    if (!result.hasNextPage || !result.endCursor) break;
-    after = result.endCursor;
+/** Remembers every event it has seen and only asks Sui for newer ones. */
+class Feed {
+  events: Uint8Array[] = [];
+  private cursor: string | undefined;
+  constructor(private name: string) {}
+  async catchUp(client: SuiGrpcClient) {
+    for (let page = 0; page < 100; page++) {
+      const result = await client.listEvents({ filter: { eventType: `${PACKAGE_ID}::registry::${this.name}` }, order: 'ascending', limit: 50, after: this.cursor });
+      this.events.push(...result.events.map((e) => e.bcs));
+      if (result.endCursor) this.cursor = result.endCursor;
+      if (!result.hasNextPage || !result.endCursor) return;
+    }
   }
-  return out;
 }
-
-let cached: { at: number; patterns: Pattern[] } | null = null;
+const reported = new Feed('PatternReported');
+const voted = new Feed('PatternVoted');
+let cached: { at: number; patterns: Pattern[] } = { at: 0, patterns: [] };
+let loading: Promise<Pattern[]> | null = null;
 
 export async function loadPatterns(maxAgeMs = 20_000): Promise<Pattern[]> {
   if (!registryReady) return [];
-  if (cached && Date.now() - cached.at < maxAgeMs) return cached.patterns;
-  const client = new SuiGrpcClient({ network: NETWORK, baseUrl: GRPC_URL });
-  const [reported, voted] = await Promise.all([allEvents(client, 'PatternReported'), allEvents(client, 'PatternVoted')]);
-  cached = { at: Date.now(), patterns: replay(reported, voted) };
-  return cached.patterns;
+  if (Date.now() - cached.at < maxAgeMs) return cached.patterns;
+  // Visitors who arrive together share one read.
+  loading ??= (async () => {
+    const client = new SuiGrpcClient({ network: NETWORK, baseUrl: GRPC_URL });
+    await Promise.all([reported.catchUp(client), voted.catchUp(client)]);
+    cached = { at: Date.now(), patterns: replay(reported.events, voted.events) };
+    return cached.patterns;
+  })().finally(() => { loading = null; });
+  return loading;
 }
 
 export function matchPatterns(message: string, links: Link[], patterns: Pattern[]): CommunityMatch[] {

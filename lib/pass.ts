@@ -2,13 +2,13 @@ import { SuiGrpcClient } from '@mysten/sui/grpc';
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import { GRPC_URL, NETWORK } from './config';
 
-export const testnet = () => new SuiGrpcClient({ network: NETWORK, baseUrl: GRPC_URL });
+export const suiClient = () => new SuiGrpcClient({ network: NETWORK, baseUrl: GRPC_URL });
 
-const KEY = 'court-pass';
+const KEY = `court-pass${NETWORK === 'mainnet' ? '-mainnet' : ''}`;
 let memory: Ed25519Keypair | null = null;
 
 /**
- * A testnet key made on the visitor's device the first time they file or vote.
+ * A key made on the visitor's device the first time they file or vote.
  * It holds no money. It exists so that each browser counts once.
  */
 export function courtPass(): Ed25519Keypair {
@@ -29,7 +29,7 @@ export async function goToCourt(request: Record<string, unknown>): Promise<strin
   if (!response.ok) throw new Error(data.error);
   const bytes = fromBase64(data.bytes);
   const { signature } = await pass.signTransaction(bytes);
-  const result = await testnet().executeTransaction({ transaction: bytes, signatures: [signature, data.signature] });
+  const result = await suiClient().executeTransaction({ transaction: bytes, signatures: [signature, data.signature] });
   if (result.FailedTransaction) throw new Error('Sui turned the filing down, so nothing was published. Try again in a minute.');
   return result.Transaction.digest;
 }

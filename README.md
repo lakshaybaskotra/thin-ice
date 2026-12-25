@@ -52,11 +52,11 @@ These messages were written for this project and the rules were improved after s
 
 ## What uses Sui and Walrus
 
-- **Move contract** (`move/sources/registry.move`): the case files. Other wallets and packages can call `is_known` and `tally`.
+- **Move contract** (`move/sources/registry.move`): the case files. It has no function that edits or deletes a case. The setup page publishes it and gives up the upgrade right in the same transaction, so the rules cannot be changed later. A contract published by an earlier version of that page is locked with a button there. Other wallets and packages can call `is_known` and `tally`.
 - **Walrus**: the evidence, so it is public without putting the text on-chain.
 - **Fingerprint**: 32 small hashes of the message's word pairs, kept on-chain. Reworded copies still match, and anyone can check without trusting this site.
 
-- **Sponsored transactions**: visitors file and vote without a wallet. Their browser signs with a throwaway testnet key that holds no money, and the clerk signs as the payer. The server builds every transaction itself, so the clerk can only pay for filings and votes.
+- **Sponsored transactions**: visitors file and vote without a wallet. Their browser signs with a throwaway testnet key that holds no money, and the clerk signs as the payer. The server builds every transaction itself, so the clerk can only pay for filings and votes, and it refuses any that cost more than 0.05 SUI. A filing costs about 0.007.
 
 ## Privacy
 
@@ -99,5 +99,19 @@ Trials work straight away. To open the case files, go to `/setup` and follow the
 | `npm test` | Tests detection, links, fingerprints, privacy, the AI, the court and the registry |
 | `npm run move` | Compiles the contract, runs its 8 tests and updates `lib/contract.json` |
 | `npm run eval` | Scores the live AI on the test messages |
+
+## Going to mainnet
+
+The code runs on mainnet by changing settings, not files. It stays on testnet by default because mainnet costs real money.
+
+1. Set `NEXT_PUBLIC_SUI_NETWORK=mainnet` and deploy. Nodes, explorer links, security policy and storage follow.
+2. Open `/setup`. It rehearses on mainnet first and shows the real price before you spend anything. On testnet, publishing costs about 1.05 SUI.
+3. Run a Walrus publisher and set `WALRUS_PUBLISHER_URL`, plus `WALRUS_PUBLISHER_TOKEN` if it needs one. Walrus has no free public publisher on mainnet, and storage is paid for in WAL.
+
+Before real money is involved, also do these, which the code cannot do for you:
+
+- Have someone else review the contract. It holds no funds, but it cannot be changed after publishing.
+- Add a rate limit at the host, for example with Vercel Firewall. The built-in limits live in memory, so each server instance counts separately.
+- Keep only a small balance on the clerk, and set `COURT_DAILY_FILINGS` to what you can afford to lose in a day.
 
 MIT licensed. Justice Brrr is an original character. Not affiliated with any project named here.

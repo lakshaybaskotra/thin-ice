@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { explorer, registryReady } from '@/lib/config';
+import { explorer, KEPT_FOR, NETWORK, registryReady } from '@/lib/config';
 import { fingerprint } from '@/lib/fingerprint';
 import type { Link } from '@/lib/links';
 import { goToCourt } from '@/lib/pass';
@@ -46,7 +46,7 @@ export default function Report({ message, tactics, links, known }: Props) {
         <label htmlFor="public-text">Public text</label>
         <textarea id="public-text" rows={5} value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} />
       </>}
-      <p className="note">No wallet needed. Your browser signs with a throwaway testnet key that holds no money, and the court pays the fee.{!known && ' The text is kept on Walrus testnet for 53 days. The fingerprint used for matching stays on Sui.'}</p>
+      <p className="note">No wallet needed. Your browser signs with a throwaway key that holds no money, and the court pays the fee.{!known && ` The text is kept on Walrus ${NETWORK} for ${KEPT_FOR}. The fingerprint used for matching stays on Sui.`}</p>
       <div className="actions"><button className="primary" disabled={busy || (!known && !text.trim())} onClick={file}>{busy ? 'Filing on Sui…' : known ? 'Vote guilty' : 'File the case'}</button></div>
       <p role="alert" className="problem">{error}</p>
     </div>

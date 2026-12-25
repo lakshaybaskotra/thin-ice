@@ -57,7 +57,7 @@ function List() {
     fetch(`/api/patterns${fresh ? '?fresh' : ''}`).then(async (r) => { const d = await r.json(); if (r.ok) { setData(d); setError(''); } else setError(d.error); })
       .catch(() => setError('The list could not be loaded. Check your connection and reload the page.'));
   }, []);
-  useEffect(() => load(), [load]);
+  useEffect(() => { load(); }, [load]);
 
   if (error) return <p role="alert" className="problem">{error}</p>;
   if (!data) return <p>Opening the case files on Sui…</p>;
