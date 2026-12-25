@@ -27,7 +27,7 @@ describe('links', () => {
     ['slush.app.verify-wallet.io', 'fake'], ['slvsh.app', 'fake'], ['phant0m.com', 'fake'], ['slush-migrate.app', 'fake'],
     ['cetuss.zone', 'fake'], ['ѕlush.app', 'fake'], ['xn--slsh-1ra.app', 'fake'], ['slushclaim.xyz', 'fake'],
     ['bit.ly/abc', 'hidden'], ['http://10.1.2.3/x', 'hidden'], ['t.me/somegroup', 'open'],
-    ['phantom-opera.com', 'borrowed'], ['example.com', 'unknown'], ['hxxps://slush[.]app', 'official'],
+    ['phantom-opera.com', 'borrowed'], ['support.coinbase.com', 'official'], ['nightly.mozilla.org', 'unknown'], ['flush.com', 'unknown'], ['finance.org', 'unknown'], ['coinbase.help-desk.io', 'fake'], ['example.com', 'unknown'], ['hxxps://slush[.]app', 'official'],
   ])('%s is %s', (m, k) => expect(kind(m)).toBe(k));
 
   it('does not mistake file names, versions or emails for links', () => {

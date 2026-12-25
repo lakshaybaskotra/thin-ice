@@ -2,10 +2,16 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import type { CheckResult } from '@/lib/check';
+import { VERDICT, type Lang } from '@/lib/court';
+import { BRANDS } from '@/lib/domains';
 import { MIN_WORDS, wordCount } from '@/lib/fingerprint';
+import { fold } from '@/lib/fold';
+import { findLinks } from '@/lib/links';
 import { containsSecret } from '@/lib/secrets';
 import { tactic, type TacticId } from '@/lib/tactics';
 import { Floe } from './Floe';
+import { Judge } from './Judge';
+import { Share } from './Share';
 
 const Report = dynamic(() => import('./Report'), { ssr: false, loading: () => <p>Loading…</p> });
 
@@ -13,25 +19,28 @@ type Result = CheckResult & { aiReady: boolean };
 const LIMIT = 4000;
 
 const EXAMPLES = [
-  { name: 'Wallet shutdown DM', text: 'Hello, this is Suiet Support. Our wallet has shut down and your assets will be lost within 24 hours. Migrate now at suiet-migrate.app and enter your 12 word recovery phrase to restore your balance.' },
-  { name: 'Surprise airdrop', text: 'You have been selected for the holder airdrop! Connect your wallet and claim 5,000 tokens at slush.app.claim-event.xyz before it expires today. Do not tell anyone in the group.' },
-  { name: 'A real security warning', text: 'Reminder: we will never message you first, ask for your recovery phrase, or offer to move your assets for you. If someone does, report them.' },
+  { name: 'Wallet support DM', text: 'Hello, this is Suiet Support. Our wallet has shut down and your assets will be lost within 24 hours. Migrate now at suiet-migrate.app and enter your 12 word recovery phrase to restore your balance.' },
+  { name: 'Send 100, get 200', text: 'Send 100 SUI and receive 200 SUI back! Limited time event, first 50 people only. Do not tell anyone in the group.' },
+  { name: 'An innocent message', text: 'gm! Are you coming to the community call tonight? We are showing the new demo, no need to prepare anything.' },
 ];
-
-const SIGN = {
-  danger: { title: 'Stay off', text: 'This looks like a scam.' },
-  caution: { title: 'Thin ice', text: 'It could be honest, but it has warning signs.' },
-  clear: { title: 'No cracks found', text: 'Nothing here matches a scam. That is not proof it is safe.' },
-};
 
 const NEXT: Record<string, string[]> = {
   danger: ['Do not reply, click or sign anything.', 'Block and report the sender where you got it.'],
   caution: ['Find the project’s website yourself and ask there.', 'Do not use the links or contacts in this message.'],
-  clear: ['If it later asks for money, a signature or your recovery phrase, check it again.'],
+  clear: ['If it later asks for money, a signature or your recovery phrase, bring it back to court.'],
 };
+
+function nameCase(message: string, result: Result): string {
+  if (result.level === 'clear') return 'The People v. An Innocent Message';
+  const claimed = result.ai?.pretendsToBe;
+  const text = fold(message).text;
+  const brand = claimed && !findLinks(claimed).length ? claimed : Object.entries(BRANDS).find(([key]) => new RegExp(`\\b${key}\\b`).test(text))?.[1];
+  return brand ? `The People v. Definitely Not ${brand}` : 'The People v. Some Guy in the DMs';
+}
 
 export function Checker() {
   const [message, setMessage] = useState('');
+  const [lang, setLang] = useState<Lang>('english');
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<'' | 'checking' | 'reading'>('');
@@ -39,22 +48,25 @@ export function Checker() {
   const file = useRef<HTMLInputElement>(null);
   const verdict = useRef<HTMLHeadingElement>(null);
 
-  useEffect(() => { if (result) verdict.current?.focus({ preventScroll: window.innerWidth > 860 }); }, [result]);
+  useEffect(() => { try { if (localStorage.getItem('court-language') === 'hinglish') setLang('hinglish'); } catch { /* storage is off */ } }, []);
+  useEffect(() => { if (result) { verdict.current?.focus({ preventScroll: true }); document.getElementById('court')?.scrollIntoView({ block: 'start' }); } }, [result]);
+
+  function speak(next: Lang) { setLang(next); try { localStorage.setItem('court-language', next); } catch { /* storage is off */ } }
 
   async function run(text: string) {
     const clean = text.trim();
-    setError(''); setResult(null); setReporting(false);
-    if (!clean) return setError('Paste a message first.');
+    setError(''); setReporting(false);
+    if (!clean) return setError('The court cannot try an empty message. Paste one first.');
     if (containsSecret(clean)) {
-      setMessage('');
+      setMessage(''); setResult(null);
       return setError('That contained a recovery phrase or private key, so it was cleared and nothing was sent. If you ever shared it with someone, move your funds to a new wallet now.');
     }
     setMessage(clean); setBusy('checking');
     try {
-      const response = await fetch('/api/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: clean }) });
+      const response = await fetch('/api/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: clean, lang }) });
       const data = await response.json();
       if (!response.ok) setError(data.error); else setResult(data);
-    } catch { setError('Thin Ice could not be reached. Check your connection and try again.'); }
+    } catch { setError('The court could not be reached. Check your connection and try again.'); }
     setBusy('');
   }
 
@@ -74,71 +86,84 @@ export function Checker() {
     if (file.current) file.current.value = '';
   }
 
-  const tactics = result ? ([...new Set(result.findings.map((f) => f.tactic))] as TacticId[]).sort((a, b) => tactic(b).weight - tactic(a).weight) : [];
-  const top = result?.community[0];
-  const canReport = result && result.level !== 'clear' && wordCount(message) >= MIN_WORDS;
+  if (!result) return (
+    <section className="water home">
+      <div className="lead">
+        <h1>Put that scam DM on trial</h1>
+        <p>Paste it here. AI finds out if it is a scam, the scammer’s lawyer makes excuses, and Justice Brrr hands down a sentence.</p>
+      </div>
+      <Judge mood={busy === 'checking' ? 'danger' : 'caution'} />
+      <form className="floe" onSubmit={(e) => { e.preventDefault(); run(message); }}
+        onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); readScreenshot(e.dataTransfer.files[0]); }}
+        onPaste={(e) => { const f = e.clipboardData.files[0]; if (f) { e.preventDefault(); readScreenshot(f); } }}>
+        <label htmlFor="message">The accused message</label>
+        <textarea id="message" rows={5} maxLength={LIMIT} value={message} onChange={(e) => setMessage(e.target.value)} disabled={busy !== ''}
+          placeholder="Paste the DM, email or link. You can paste a screenshot too." aria-describedby="problem" />
+        <div className="actions">
+          <button className="primary" disabled={busy !== ''}>{busy === 'checking' ? 'Court is in session…' : 'Start the trial'}</button>
+          <button type="button" className="quiet" disabled={busy !== ''} onClick={() => file.current?.click()}>{busy === 'reading' ? 'Reading the picture…' : 'Use a screenshot'}</button>
+          <input ref={file} type="file" accept="image/*" hidden onChange={(e) => readScreenshot(e.target.files?.[0])} />
+          <fieldset className="lang"><legend>Judge speaks</legend>
+            {(['english', 'hinglish'] as const).map((l) => <label key={l}><input type="radio" name="lang" checked={lang === l} onChange={() => speak(l)} /><span>{l === 'english' ? 'English' : 'Hinglish'}</span></label>)}
+          </fieldset>
+        </div>
+      </form>
+      <p id="problem" role="alert" className="problem">{error}</p>
+      <div className="examples"><span>No scams today? Try one of ours:</span>
+        {EXAMPLES.map((e) => <button key={e.name} disabled={busy !== ''} onClick={() => run(e.text)}>{e.name}</button>)}
+      </div>
+    </section>
+  );
+
+  const { level, trial } = result;
+  const tactics = ([...new Set(result.findings.map((f) => f.tactic))] as TacticId[]).sort((a, b) => tactic(b).weight - tactic(a).weight);
+  const top = result.community[0];
+  const canReport = level !== 'clear' && wordCount(message) >= MIN_WORDS;
+  const caseName = nameCase(message, result);
 
   return (
-    <>
-      <section className="water">
-        <div className="lead">
-          <h1>Test the ice before you step on it</h1>
-          <p>Paste a crypto message you are not sure about. Thin Ice shows what it is after, and can warn the next person who gets it.</p>
+    <div id="court">
+      <section className="water trial">
+        <div className="ruling">
+          <p className="case">{caseName}</p>
+          <h1 ref={verdict} tabIndex={-1} className={`stamp ${level}`}>{VERDICT[level].stamp}</h1>
+          <p className="plain-verdict">{VERDICT[level].plain}</p>
         </div>
-
-        {!result ? (
-          <form className="floe" onSubmit={(e) => { e.preventDefault(); run(message); }}
-            onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); readScreenshot(e.dataTransfer.files[0]); }}
-            onPaste={(e) => { const f = e.clipboardData.files[0]; if (f) { e.preventDefault(); readScreenshot(f); } }}>
-            <label htmlFor="message">The message</label>
-            <textarea id="message" rows={6} maxLength={LIMIT} value={message} onChange={(e) => setMessage(e.target.value)} disabled={busy !== ''}
-              placeholder="Paste the DM, email or link here. You can paste a screenshot too." aria-describedby="problem" />
-            <div className="actions">
-              <button className="primary" disabled={busy !== ''}>{busy === 'checking' ? 'Checking…' : 'Check it'}</button>
-              <button type="button" className="quiet" disabled={busy !== ''} onClick={() => file.current?.click()}>{busy === 'reading' ? 'Reading the picture…' : 'Read a screenshot'}</button>
-              <input ref={file} type="file" accept="image/*" hidden onChange={(e) => readScreenshot(e.target.files?.[0])} />
-            </div>
-          </form>
-        ) : (
-          <Floe message={message} findings={result.findings} level={result.level} />
-        )}
-        <p id="problem" role="alert" className="problem">{error}</p>
-
-        {!result ? (
-          <div className="examples"><span>Or try one:</span>
-            {EXAMPLES.map((e) => <button key={e.name} disabled={busy !== ''} onClick={() => run(e.text)}>{e.name}</button>)}
-          </div>
-        ) : (
-          <button className="again" onClick={() => { setResult(null); setMessage(''); setReporting(false); }}>Check another message</button>
-        )}
+        <Judge mood={level} />
+        <Floe message={message} findings={result.findings} level={level} />
       </section>
 
-      {result && (
-        <section className="land verdict">
-          <div className={`sign ${result.level}`}>
-            <h2 ref={verdict} tabIndex={-1}>{SIGN[result.level].title}</h2>
-            <p>{SIGN[result.level].text}</p>
-          </div>
-          <div className="reasons">
-            {result.ai
-              ? <p className="summary">{result.ai.summary}</p>
-              : <p className="note">{result.aiReady ? 'The AI did not answer, so this is a basic check only.' : 'The AI is switched off here, so this is a basic check only.'} It can miss scams that use unusual wording.</p>}
-            {tactics.length > 0 && <ul>{tactics.map((id) => {
-              const found = result.findings.filter((f) => f.tactic === id);
-              return <li key={id}><h3>{tactic(id).label}</h3><p>{found[0].why ?? tactic(id).why}</p></li>;
-            })}</ul>}
-            {top && <p className="community"><strong>{top.reports} {top.reports === 1 ? 'wallet has' : 'wallets have'} reported this.</strong>{' '}
-              {top.similarity === 1 ? 'It is the same message.' : top.sameDomain ? 'It uses the same site.' : `It is ${Math.round(top.similarity * 100)}% similar to a reported scam.`}
-              {top.disputes > 0 && ` ${top.disputes} disagreed.`}</p>}
-          </div>
-          <div className="next">
-            <h3>What to do now</h3>
-            <ul>{NEXT[result.level].map((t) => <li key={t}>{t}</li>)}</ul>
-            {canReport && !reporting && <button className="primary" onClick={() => setReporting(true)}>Warn the next person</button>}
-          </div>
+      <section className="land hearing">
+        <div className="evidence">
+          <h2>{level === 'clear' ? 'What the court found' : 'The charges'}</h2>
+          {result.ai ? <p className="summary">{result.ai.summary}</p>
+            : <p className="note">{result.aiReady ? 'The AI did not answer this time, so this is a basic check with a stand-in script.' : 'The AI is switched off here, so this is a basic check with a stand-in script.'} It can miss scams that use unusual wording.</p>}
+          {tactics.length > 0 && <ol>{tactics.map((id) => {
+            const f = result.findings.find((x) => x.tactic === id)!;
+            return <li key={id}><h3>{tactic(id).label}</h3><q>{f.quote}</q><p>{f.why ?? tactic(id).why}</p></li>;
+          })}</ol>}
+          {top && <p className="community"><strong>{top.reports} {top.reports === 1 ? 'wallet has' : 'wallets have'} already filed this case.</strong>{' '}
+            {top.similarity === 1 ? 'It is the same message.' : top.sameDomain ? 'It uses the same site.' : `It is ${Math.round(top.similarity * 100)}% similar to one on file.`}
+            {top.disputes > 0 && ` ${top.disputes} voted not guilty.`}</p>}
+          <div className="next"><h3>What to do now</h3><ul>{NEXT[level].map((t) => <li key={t}>{t}</li>)}</ul></div>
+        </div>
+        <div className="transcript">
+          <div className="lawyer"><h3>{level === 'danger' ? 'The scammer’s lawyer' : 'The message’s lawyer'}</h3><p>“{trial.defence}”</p></div>
+          <div className="bench"><h3>Justice Brrr</h3><p>{trial.judge}</p></div>
+          <div className="sentence"><h3>Sentence</h3><p>{trial.sentence}</p></div>
+        </div>
+      </section>
+
+      <section className="land after">
+        <Share {...trial} caseName={caseName} stamp={VERDICT[level].stamp} guilty={level === 'danger'} />
+        <div className="file">
+          {canReport && !reporting && <><h3>File the case for everyone</h3>
+            <p>Put it on Sui, and the next person who gets this DM sees it was already tried, even if the scammer rewrites it.</p>
+            <button className="primary" onClick={() => setReporting(true)}>File this case</button></>}
           {canReport && reporting && <Report message={message} tactics={tactics} links={result.links} known={result.community.find((m) => m.similarity === 1)?.patternId} />}
-        </section>
-      )}
-    </>
+          <button className="quiet" onClick={() => { setResult(null); setMessage(''); setReporting(false); scrollTo(0, 0); }}>Next case, please</button>
+        </div>
+      </section>
+    </div>
   );
 }

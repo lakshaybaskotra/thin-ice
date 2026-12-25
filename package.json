@@ -34,7 +34,7 @@
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
-  "description": "Check a suspicious crypto message, and warn the next person on Sui.",
+  "description": "Paste a scam DM. AI checks it, then roasts the scammer.",
   "engines": {
     "node": ">=20.9"
   }

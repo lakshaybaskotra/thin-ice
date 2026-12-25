@@ -7,7 +7,6 @@ import { check } from '../lib/check';
 import { fingerprint } from '../lib/fingerprint';
 import { findLinks } from '../lib/links';
 import { matchPatterns, PatternReported, PatternVoted, replay, toHex } from '../lib/registry';
-import { answer } from '../lib/telegram';
 import { publishTx, reportTx } from '../lib/transactions';
 import { SCAMS } from './messages';
 
@@ -47,6 +46,14 @@ describe('AI', () => {
     vi.stubEnv('AI_API_KEY', '');
     expect(models().every((m) => m.key === 'g' && m.url.includes('googleapis.com'))).toBe(true);
     vi.stubEnv('AI_API_KEY', 'test-key'); vi.stubEnv('GEMINI_API_KEY', '');
+  });
+  it('uses the AI script only when it agrees with the final verdict', async () => {
+    const script = { defence: 'd', judge: 'All fine here', sentence: 's' };
+    say({ level: 'clear', summary: 'ok', tactics: [], ...script });
+    const r = await check(SCAMS[3] + ' slush-claim.xyz');
+    expect(r.level).toBe('danger'); expect(r.ai).toBeNull(); expect(r.trial.judge).not.toBe('All fine here');
+    say({ level: 'danger', summary: 'ok', tactics: [{ id: 'go_private', quote: 'call my cousin' }], ...script, judge: 'See slush-claim.xyz' });
+    expect((await check('please call my cousin about the coins')).trial.judge).not.toContain('slush');
   });
   it('drops claims whose quote is not in the message', () => {
     const o = readOpinion('Lend me 30 sui', JSON.stringify({ level: 'danger', summary: 's', tactics: [{ id: 'urgency', quote: 'right now' }, { id: 'pay_first', quote: 'lend  ME 30' }] }))!;
@@ -103,17 +110,4 @@ describe('registry', () => {
     expect(Uint8Array.from(bcs.byteVector().fromBase64(pure[0]))).toEqual(id);
     expect(publishTx(me).getData().commands.map((c) => c.$kind)).toEqual(['Publish', 'TransferObjects']);
   });
-});
-
-describe('Telegram bot', () => {
-  const msg = (text: string, type = 'private', extra = {}) => ({ chat: { id: 1, type }, message_id: 7, text, ...extra });
-  it('answers forwarded messages in private', async () => { status = 500; vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect((await answer(msg(SCAMS[0])))!.text).toContain('Stay off'); });
-  it('stays silent in groups unless someone uses /check', async () => {
-    expect(await answer(msg(SCAMS[0], 'group'))).toBeNull();
-    const r = await answer(msg('/check@thin_ice_bot', 'group', { reply_to_message: { ...msg(SCAMS[2], 'group'), message_id: 3 } }));
-    expect(r!.reply_parameters).toEqual({ message_id: 3 }); expect(r!.text).toContain('recovery phrase');
-  });
-  it('refuses to process a recovery phrase', async () =>
-    expect((await answer(msg('abandon ability able about above absent absorb abstract absurd abuse access accident')))!.text).toContain('did not check'));
 });

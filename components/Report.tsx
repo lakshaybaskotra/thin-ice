@@ -41,26 +41,26 @@ function Form({ message, tactics, links, known }: Props) {
   }
 
   if (digest) return (
-    <div className="report"><h3>Report published</h3>
-      <p>Anyone who gets this message, or a reworded copy, will now see that it was reported.</p>
+    <div className="report"><h3>Case filed</h3>
+      <p>Anyone who gets this message, or a reworded copy, will now see it was already tried.</p>
       <p><a href={explorer('tx', digest)} target="_blank" rel="noreferrer">See it on Sui</a></p></div>
   );
   if (!registryReady) return (
-    <div className="report"><h3>Reporting is not set up yet</h3><p>The owner of this site still has to publish the Sui contract. Checking messages works without it.</p></div>
+    <div className="report"><h3>The court office is not open yet</h3><p>The owner of this site still has to publish the Sui contract. Trials work without it.</p></div>
   );
   return (
     <div className="report">
-      <h3>{known ? 'Add your report' : 'This will be public'}</h3>
-      {known ? <p>This exact message is already listed. Your wallet will be counted as one more person who received it.</p> : <>
+      <h3>{known ? 'Join this case' : 'This will be public'}</h3>
+      {known ? <p>This exact message is already on file. Your vote counts you as one more person who got it.</p> : <>
         <p>Names, handles, numbers and link paths were removed. Delete anything else you would not want online. It cannot be edited after you publish.</p>
         <label htmlFor="public-text">Public text</label>
         <textarea id="public-text" rows={5} value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} />
-        <p className="note">Your wallet address will be visible as the reporter. The text is kept on Walrus testnet for 53 days. The fingerprint used for matching stays on Sui.</p>
+        <p className="note">Your wallet address will be visible as the person who filed it. The text is kept on Walrus testnet for 53 days. The fingerprint used for matching stays on Sui.</p>
       </>}
       <div className="actions">
         <ConnectButton />
         {account && <button className="primary" disabled={state !== '' || (!known && !text.trim())} onClick={publish}>
-          {state === 'storing' ? 'Saving to Walrus…' : state === 'signing' ? 'Approve in your wallet…' : known ? 'Add my report' : 'Publish report'}</button>}
+          {state === 'storing' ? 'Saving to Walrus…' : state === 'signing' ? 'Approve in your wallet…' : known ? 'Vote guilty' : 'File the case'}</button>}
       </div>
       <p role="alert" className="problem">{error}</p>
     </div>

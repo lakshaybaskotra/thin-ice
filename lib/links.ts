@@ -1,4 +1,4 @@
-import { BRANDS, OFFICIAL, OPEN_HOSTS, SHORTENERS } from './domains';
+import { BRANDS, OFFICIAL, OPEN_HOSTS, REAL_WORDS, SHORTENERS } from './domains';
 import { fold, mixesScripts, unfold } from './fold';
 
 export type LinkKind = 'official' | 'open' | 'fake' | 'borrowed' | 'hidden' | 'unknown';
@@ -32,7 +32,7 @@ function editDistance(a: string, b: string): number {
 
 const digitsAsLetters = (s: string) => s.replace(/0/g, 'o').replace(/1/g, 'l').replace(/3/g, 'e').replace(/5/g, 's').replace(/4/g, 'a').replace(/rn/g, 'm').replace(/vv/g, 'w');
 
-function classify(rawHost: string, host: string): { kind: LinkKind; why: string } {
+export function classify(rawHost: string, host: string): { kind: LinkKind; why: string } {
   const domain = registrable(host);
   if (OFFICIAL[domain] && !mixesScripts(rawHost)) return { kind: 'official', why: `This is ${OFFICIAL[domain]}'s own site.` };
   if (mixesScripts(rawHost) || host.split('.').some((p) => p.startsWith('xn--')))
@@ -45,7 +45,7 @@ function classify(rawHost: string, host: string): { kind: LinkKind; why: string 
   const label = domain.split('.')[0];
   for (const [brand, name] of Object.entries(BRANDS)) {
     const tokens = host.split(/[.-]/);
-    const spelled = brand.length >= 5 && label !== brand
+    const spelled = brand.length >= 5 && label !== brand && !REAL_WORDS.has(label)
       && (editDistance(label, brand) === 1 || digitsAsLetters(label) === brand);
     if (spelled) return { kind: 'fake', why: `“${label}” is a misspelling of ${name}.` };
     const glued = tokens.some((t) => t !== brand && t.includes(brand) && brand.length >= 5 && ACTIONS.test(t.replace(brand, '')));
@@ -53,7 +53,7 @@ function classify(rawHost: string, host: string): { kind: LinkKind; why: string 
       const rest = host.replace(brand, '');
       if (glued || ACTIONS.test(rest) || Object.keys(OFFICIAL).some((o) => host.startsWith(`${o}.`) || host.includes(`.${o}.`)))
         return { kind: 'fake', why: `It uses ${name}'s name but is not ${name}'s site.` };
-      return { kind: 'borrowed', why: `It has ${name} in the name, but it is not on the list of official sites.` };
+      if (label.includes(brand)) return { kind: 'borrowed', why: `It has ${name} in the name, but it is not on the list of official sites.` };
     }
   }
   return { kind: 'unknown', why: 'Not on the list of official sites.' };

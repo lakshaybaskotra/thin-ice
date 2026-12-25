@@ -5,6 +5,7 @@ export const OFFICIAL: Record<string, string> = {
   'walrus.xyz': 'Walrus', 'wal.app': 'Walrus', 'deepbook.tech': 'DeepBook', 'lofitheyeti.com': 'Lofi',
   'phantom.com': 'Phantom', 'phantom.app': 'Phantom', 'nightly.app': 'Nightly', 'ledger.com': 'Ledger',
   'cetus.zone': 'Cetus', 'suilend.fi': 'Suilend', 'naviprotocol.io': 'NAVI', 'scallop.io': 'Scallop',
+  'metamask.io': 'MetaMask', 'binance.com': 'Binance', 'coinbase.com': 'Coinbase',
   'bluefin.io': 'Bluefin', 'suiscan.xyz': 'Suiscan', 'suivision.xyz': 'SuiVision',
 };
 
@@ -16,6 +17,13 @@ export const BRANDS: Record<string, string> = {
   naviprotocol: 'NAVI', scallop: 'Scallop', bluefin: 'Bluefin', suiscan: 'Suiscan', suivision: 'SuiVision',
   mystenlabs: 'Mysten Labs', mysten: 'Mysten Labs', metamask: 'MetaMask', binance: 'Binance', coinbase: 'Coinbase',
 };
+
+// Ordinary words that happen to be one letter away from a name above.
+export const REAL_WORDS = new Set([
+  'flush', 'blush', 'plush', 'lush', 'slash', 'slosh', 'slushy', 'suits', 'ruins', 'skins', 'spins', 'sains', 'fetus', 'cetis',
+  'ledge', 'ledgers', 'hedger', 'edger', 'lodger', 'phantoms', 'scallops', 'tightly', 'lightly', 'rightly', 'sightly', 'knightly',
+  'finance', 'walruses', 'minting', 'listen',
+]);
 
 export const SHORTENERS = new Set([
   'bit.ly', 'tinyurl.com', 'cutt.ly', 'is.gd', 't.ly', 'rb.gy', 'shorturl.at', 'rebrand.ly', 'ow.ly', 'tiny.cc', 'linktr.ee',

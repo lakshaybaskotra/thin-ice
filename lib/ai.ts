@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import type { Finding } from './rules';
-import type { Link } from './links';
+import { findLinks, type Link } from './links';
 import { isTacticId, TACTICS } from './tactics';
+import type { Lang, Trial } from './court';
 import type { Level } from './verdict';
 
-export interface AiOpinion { level: Level; summary: string; pretendsToBe: string | null; findings: Finding[]; }
+export interface AiOpinion { level: Level; summary: string; pretendsToBe: string | null; findings: Finding[]; trial: Trial | null; }
 
 interface Model { url: string; key: string; model: string; effort?: 'low'; }
 
@@ -45,8 +46,18 @@ Tactics you may report:
 ${TACTICS.map((t) => `- ${t.id}: ${t.label}`).join('\n')}
 
 Reply with only this JSON:
-{"level":"clear|caution|danger","summary":"one or two short plain sentences telling the reader what this message wants and why that is or is not a problem, in the language of the message","pretends_to_be":"name or null","tactics":[{"id":"tactic id","quote":"words copied exactly from the message","why":"one short sentence"}]}
-Report at most 5 tactics, each with an exact quote. Use an empty list when the level is clear.`;
+{"level":"clear|caution|danger","summary":"one or two short plain sentences telling the reader what this message wants and why that is or is not a problem, in the reply language","pretends_to_be":"name or null","defence":"...","judge":"...","sentence":"...","tactics":[{"id":"tactic id","quote":"words copied exactly from the message","why":"one short sentence"}]}
+Report at most 5 tactics, each with an exact quote. Use an empty list when the level is clear.
+
+The reader sees your answer as a comedy court case in front of Justice Brrr, a grumpy penguin judge. The message is the accused. So after you have judged it honestly, be funny:
+- "defence": one short sentence from the scammer's terrible lawyer, making a ridiculous excuse for this exact message.
+- "judge": two short sentences from Justice Brrr taking the scam apart, as sharp as a stand-up comic. Use a specific detail from the message: its excuse, its deadline, its fake link, its confidence. A line that fits any scam is a failed line.
+- "sentence": one absurd, harmless punishment that suits the crime, at most 16 words. Everyday annoyances are funnier than suffering.
+- Aim only at the scammer's plan and laziness. Never mock the reader or people who fell for it, and never joke about nationality, religion, gender, looks, accent or grammar. No slurs, no violence, no real people, no links.
+- If the level is clear, the case is dismissed: the lawyer is bored, and the judge teases the reader for being this careful and tells them to keep it up.
+The comedy never changes the level.
+
+"reply_language" is "english" or "hinglish". Hinglish means casual Hindi written in Latin letters mixed with English, the way friends in Delhi text each other. Write summary, why, defence, judge and sentence in it. Quotes stay exactly as in the message.`;
 
 /** Finds the model's quote in the message, forgiving case and spacing. */
 function locate(message: string, quote: string): [number, number] | null {
@@ -71,23 +82,27 @@ export function readOpinion(message: string, reply: string): AiOpinion | null {
   let level = data.level as Level;
   if (level === 'danger' && findings.length === 0) level = 'caution'; // no evidence, no top verdict
   const name = data.pretends_to_be;
+  // The joke is shown big and shared, so it may not carry a link the scammer planted.
+  const line = (v: unknown, max: number) => (typeof v === 'string' && v.trim() && v.length <= max && !findLinks(v).length ? v.trim() : null);
+  const defence = line(data.defence, 220), judge = line(data.judge, 420), sentence = line(data.sentence, 180);
   return {
+    trial: defence && judge && sentence ? { defence, judge, sentence } : null,
     level, findings: level === 'clear' ? [] : findings, summary: data.summary.slice(0, 400),
     pretendsToBe: typeof name === 'string' && name && name !== 'null' ? name.slice(0, 60) : null,
   };
 }
 
-async function askModel({ url, key, model, effort }: Model, message: string, links: Link[]): Promise<AiOpinion | null> {
+async function askModel({ url, key, model, effort }: Model, message: string, links: Link[], lang: Lang): Promise<AiOpinion | null> {
   try {
     const response = await fetch(`${url}/chat/completions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
       signal: AbortSignal.timeout(20_000),
       body: JSON.stringify({
-        model, temperature: 0, max_tokens: 3000, reasoning_effort: effort, response_format: { type: 'json_object' },
+        model, temperature: 0.6, max_tokens: 3000, reasoning_effort: effort, response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: SYSTEM },
-          { role: 'user', content: JSON.stringify({ message, links: links.map((l) => ({ address: l.host, finding: l.why })) }) },
+          { role: 'user', content: JSON.stringify({ message, reply_language: lang, links: links.map((l) => ({ address: l.host, finding: l.why })) }) },
         ],
       }),
     });
@@ -106,14 +121,14 @@ async function askModel({ url, key, model, effort }: Model, message: string, lin
 const remembered = new Map<string, AiOpinion>();
 
 /** Returns null when no key is set or every model fails; the rules still answer. */
-export async function askAi(message: string, links: Link[]): Promise<AiOpinion | null> {
+export async function askAi(message: string, links: Link[], lang: Lang = 'english'): Promise<AiOpinion | null> {
   const available = models();
   if (!available.length) return null;
-  const id = createHash('sha256').update(message).digest('hex');
+  const id = createHash('sha256').update(`${lang}:${message}`).digest('hex');
   const known = remembered.get(id);
   if (known) return known;
   for (const model of available) {
-    const opinion = await askModel(model, message, links);
+    const opinion = await askModel(model, message, links, lang);
     if (!opinion) continue;
     if (remembered.size >= 500) remembered.delete(remembered.keys().next().value!);
     remembered.set(id, opinion);

@@ -39,13 +39,13 @@ function Item({ row, refresh }: { row: Row; refresh: () => void }) {
       <p className="quoted">{text === null ? 'Loading the text…' : text || 'The stored text has expired or could not be loaded.'}</p>
       <p className="tags">{fromBits(row.tactics).map((id) => <span key={id}>{tactic(id).label}</span>)}</p>
       <p className="meta">
-        <strong>{row.reports} reported it{row.disputes > 0 && `, ${row.disputes} disagreed`}</strong>
+        <strong>{row.reports} said guilty{row.disputes > 0 && `, ${row.disputes} said not guilty`}</strong>
         <time dateTime={new Date(row.createdMs).toISOString()}>First seen {new Date(row.createdMs).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}</time>
-        <a href={explorer('account', row.reporter)} target="_blank" rel="noreferrer">First reporter on Sui</a>
+        <a href={explorer('account', row.reporter)} target="_blank" rel="noreferrer">Who filed it</a>
       </p>
       {account && <div className="actions">
-        <button className="quiet" disabled={busy} onClick={() => vote(true)}>I got this too</button>
-        <button className="quiet" disabled={busy} onClick={() => vote(false)}>This is not a scam</button>
+        <button className="quiet" disabled={busy} onClick={() => vote(true)}>Guilty, I got it too</button>
+        <button className="quiet" disabled={busy} onClick={() => vote(false)}>Not guilty</button>
       </div>}
       <p role="status" className="note">{status}</p>
     </li>
@@ -62,11 +62,11 @@ function List() {
   useEffect(() => load(), [load]);
 
   if (error) return <p role="alert" className="problem">{error}</p>;
-  if (!data) return <p>Loading reports from Sui…</p>;
-  if (!data.ready) return <p>The Sui contract for this site has not been published yet, so there is nothing to list. Checking messages works without it.</p>;
-  if (!data.patterns.length) return <p>No reports yet. Check a suspicious message and choose “Warn the next person” to add the first one.</p>;
-  return <><div className="actions"><ConnectButton /><span className="note">Connect a wallet to vote. Each wallet gets one vote per message.</span></div>
+  if (!data) return <p>Opening the case files on Sui…</p>;
+  if (!data.ready) return <p>The Sui contract for this site has not been published yet, so there is nothing to list. Trials work without it.</p>;
+  if (!data.patterns.length) return <p>No cases yet. Put a scam DM on trial and choose “File this case” to open the first one.</p>;
+  return <><div className="actions"><ConnectButton /><span className="note">Connect a wallet to join the jury. One vote per case.</span></div>
     <ul className="list">{data.patterns.map((p) => <Item key={p.id} row={p} refresh={() => load(true)} />)}</ul></>;
 }
 
-export default function Reports() { return <Wallet><List /></Wallet>; }
+export default function Cases() { return <Wallet><List /></Wallet>; }

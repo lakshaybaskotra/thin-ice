@@ -12,5 +12,5 @@ export async function POST(request: Request) {
   if (message.length > MAX_MESSAGE) return refuse(`That is longer than ${MAX_MESSAGE} characters. Paste only the suspicious part.`, 413);
   if (containsSecret(message)) return refuse('This contains a recovery phrase or private key. It was not checked or stored.', 422);
   if (!allowed(`check:${visitor(request)}`, 12)) return refuse('Too many checks in a minute. Wait a moment and try again.', 429);
-  return Response.json({ ...(await check(message)), aiReady: aiReady() });
+  return Response.json({ ...(await check(message, body.lang === 'hinglish' ? 'hinglish' : 'english')), aiReady: aiReady() });
 }
