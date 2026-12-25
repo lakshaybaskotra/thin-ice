@@ -4,6 +4,9 @@
 
 ![A scam DM found guilty by Justice Brrr](docs/screenshot.png)
 
+**Live:** [thin-ice-rust.vercel.app](https://thin-ice-rust.vercel.app)
+**Contract:** [see it on Sui testnet](https://suiscan.xyz/testnet/object/0x9dbed959bbaa2396bc4b00d1c3ebc5fa843b3bfb770b3c3334d4e18563c6a365)
+
 Built for CLAY Hackathon III, AI product track.
 
 ## Why a courtroom
