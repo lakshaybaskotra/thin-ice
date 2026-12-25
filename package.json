@@ -1,0 +1,41 @@
+{
+  "name": "thin-ice",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "ocr": "node scripts/copy-ocr.mjs",
+    "dev": "npm run ocr && next dev",
+    "build": "npm run ocr && next build",
+    "start": "next start",
+    "test": "vitest run",
+    "eval": "tsx --env-file=.env.local scripts/eval.ts",
+    "move": "node scripts/build-move.mjs"
+  },
+  "dependencies": {
+    "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "@fontsource/overpass": "^5.3.1",
+    "@mysten/dapp-kit-react": "^3.0.6",
+    "@mysten/sui": "^3.2.0",
+    "@noble/hashes": "^2.5.1",
+    "@scure/bip39": "^2.5.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@zktx.io/sui-move-builder": "^0.5.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "description": "Check a suspicious crypto message, and warn the next person on Sui.",
+  "engines": {
+    "node": ">=20.9"
+  }
+}

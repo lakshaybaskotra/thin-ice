@@ -1,0 +1,7 @@
+[package]
+name = "thin_ice"
+version = "1.0.0"
+edition = "2024"
+
+[addresses]
+thin_ice = "0x0"
