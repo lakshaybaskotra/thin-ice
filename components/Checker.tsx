@@ -177,6 +177,7 @@ export function Checker() {
             <p>Put it on Sui, and the next person who gets this DM sees it was already tried, even if the scammer rewrites it.</p>
             <button className="primary" onClick={() => setReporting(true)}>File this case</button></>}
           {canReport && reporting && <Report message={message} tactics={tactics} links={result.links} known={result.community.find((m) => m.similarity === 1)?.patternId} />}
+          {level !== 'clear' && !canReport && <><h3>File the case for everyone</h3><p>This message is too short to file. The court needs at least {MIN_WORDS} words, so it does not confuse one message with another. Paste the whole DM and run the trial again.</p></>}
           <button className="quiet" onClick={() => { setResult(null); setMessage(''); setReporting(false); scrollTo(0, 0); }}>Next case, please</button>
         </div>
       </section>
