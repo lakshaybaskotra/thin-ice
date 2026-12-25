@@ -167,7 +167,7 @@ export function Checker() {
             const f = result.findings.find((x) => x.tactic === id)!;
             return <li key={id}><h3>{tactic(id).label}</h3><q>{f.quote}</q><p>{f.why ?? tactic(id).why}</p></li>;
           })}</ol>}
-          {top && <p className="community"><strong>{top.reports} {top.reports === 1 ? 'wallet has' : 'wallets have'} already filed this case.</strong>{' '}
+          {top && <p className="community"><strong>{top.reports} {top.reports === 1 ? 'person has' : 'people have'} already reported this.</strong>{' '}
             {top.similarity === 1 ? 'It is the same message.' : top.sameDomain ? 'It uses the same site.' : `It is ${Math.round(top.similarity * 100)}% similar to one on file.`}
             {top.disputes > 0 && ` ${top.disputes} voted not guilty.`}</p>}
           <div className="next"><h3>What to do now</h3><ul>{NEXT[outcome].map((t) => <li key={t}>{t}</li>)}</ul>
