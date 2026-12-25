@@ -42,7 +42,9 @@ The joke also happens to be the design. Every part of the court does a real job:
 
 The comedy never changes the verdict. If the AI's opinion loses to a hard fact, its script is thrown out with it, so the judge never jokes that a scam is harmless.
 
-An earlier version relied on rules alone. On 32 new messages it caught 5 of 16 scams and raised 8 false alarms, so the AI now decides. If the AI is unavailable, the rules catch 9 of those 16 with no false alarms on the set, and the judge uses hand-written lines. All test messages were written for this project, so this is a development check and not real-world accuracy. `npm run eval` scores the live AI on all 80.
+An earlier version relied on rules alone. On 32 new messages it caught 5 of 16 scams and raised 8 false alarms, so the AI now decides. On December 25, 2026 the live site judged the same 32 messages correctly, all 16 scams and all 16 honest ones. Three of them got no AI answer on the first try and were judged correctly by the AI on the second. Without the AI, the rules catch 9 of the 16 with no false alarms on the set.
+
+These messages were written for this project and the rules were improved after seeing them, so this is a development check and not real-world accuracy. `npm run eval` scores all 80 messages.
 
 ## What uses Sui and Walrus
 

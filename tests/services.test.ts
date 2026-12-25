@@ -48,7 +48,7 @@ describe('AI', () => {
   });
   it('works with a Gemini key alone, or as the backup', () => {
     vi.stubEnv('GEMINI_API_KEY', 'g');
-    expect(models().map((m) => m.model)).toEqual(['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'gemini-3.5-flash-lite', 'gemini-3.8-flash']);
+    expect(models().map((m) => m.model)).toEqual(['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.1-flash-lite']);
     vi.stubEnv('AI_API_KEY', '');
     expect(models().every((m) => m.key === 'g' && m.url.includes('googleapis.com'))).toBe(true);
     vi.stubEnv('AI_API_KEY', 'test-key'); vi.stubEnv('GEMINI_API_KEY', '');

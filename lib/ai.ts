@@ -24,7 +24,7 @@ export function models(): Model[] {
       out.push({ url, key: AI_API_KEY, model, effort: AI_BASE_URL ? undefined : 'low' });
   }
   if (GEMINI_API_KEY)
-    for (const model of list(GEMINI_MODEL || 'gemini-3.5-flash-lite,gemini-3.8-flash'))
+    for (const model of list(GEMINI_MODEL || 'gemini-3.5-flash-lite,gemini-3.8-flash,gemini-3.1-flash-lite'))
       out.push({ url: 'https://generativelanguage.googleapis.com/v1beta/openai', key: GEMINI_API_KEY, model, effort: 'minimal' });
   return out;
 }
