@@ -1,47 +1,34 @@
 'use client';
-import { useCurrentAccount } from '@mysten/dapp-kit-react';
 import { useState } from 'react';
 import { explorer, registryReady } from '@/lib/config';
 import { fingerprint } from '@/lib/fingerprint';
 import type { Link } from '@/lib/links';
+import { goToCourt } from '@/lib/pass';
 import { redact } from '@/lib/redact';
+import { toHex } from '@/lib/registry';
 import { toBits, type TacticId } from '@/lib/tactics';
-import { reportTx, voteTx } from '@/lib/transactions';
-import { ConnectButton, dAppKit, explain, Wallet } from './wallet';
 
 interface Props { message: string; tactics: TacticId[]; links: Link[]; known?: string; }
 
-function Form({ message, tactics, links, known }: Props) {
-  const account = useCurrentAccount();
+export default function Report({ message, tactics, links, known }: Props) {
   const [text, setText] = useState(() => redact(message));
-  const [state, setState] = useState<'' | 'storing' | 'signing'>('');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [digest, setDigest] = useState('');
   const domain = links.find((l) => l.kind !== 'official' && l.kind !== 'open')?.domain ?? '';
 
-  async function publish() {
-    setError('');
+  async function file() {
+    setError(''); setBusy(true);
     try {
       const { id, sketch } = fingerprint(message);
-      let tx;
-      if (known) tx = voteTx(id, true);
-      else {
-        setState('storing');
-        const response = await fetch('/api/evidence', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, tactics, domain }) });
-        const data = await response.json();
-        if (!response.ok) { setError(data.error); return setState(''); }
-        tx = reportTx({ patternId: id, sketch, tactics: toBits(tactics), domain, blobId: data.blobId });
-      }
-      setState('signing');
-      const result = await dAppKit.signAndExecuteTransaction({ transaction: tx });
-      if (result.FailedTransaction) throw new Error(result.FailedTransaction.status.error?.message ?? 'The network refused it.');
-      setDigest(result.Transaction.digest);
-    } catch (e) { setError(explain(e)); }
-    setState('');
+      setDigest(await goToCourt(known ? { action: 'vote', patternId: known, guilty: true }
+        : { action: 'file', patternId: toHex(id), sketch: toHex(sketch), tactics: toBits(tactics), tacticIds: tactics, domain, text }));
+    } catch (e) { setError(e instanceof Error ? e.message : 'It did not go through. Try again in a minute.'); }
+    setBusy(false);
   }
 
   if (digest) return (
-    <div className="report"><h3>Case filed</h3>
+    <div className="report" role="status"><h3>{known ? 'Your vote counts' : 'Case filed'}</h3>
       <p>Anyone who gets this message, or a reworded copy, will now see it was already tried.</p>
       <p><a href={explorer('tx', digest)} target="_blank" rel="noreferrer">See it on Sui</a></p></div>
   );
@@ -52,19 +39,13 @@ function Form({ message, tactics, links, known }: Props) {
     <div className="report">
       <h3>{known ? 'Join this case' : 'This will be public'}</h3>
       {known ? <p>This exact message is already on file. Your vote counts you as one more person who got it.</p> : <>
-        <p>Names, handles, numbers and link paths were removed. Delete anything else you would not want online. It cannot be edited after you publish.</p>
+        <p>Names, handles, numbers and link paths were removed. Delete anything else you would not want online. It cannot be edited after you file it.</p>
         <label htmlFor="public-text">Public text</label>
         <textarea id="public-text" rows={5} value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} />
-        <p className="note">Your wallet address will be visible as the person who filed it. The text is kept on Walrus testnet for 53 days. The fingerprint used for matching stays on Sui.</p>
       </>}
-      <div className="actions">
-        <ConnectButton />
-        {account && <button className="primary" disabled={state !== '' || (!known && !text.trim())} onClick={publish}>
-          {state === 'storing' ? 'Saving to Walrus…' : state === 'signing' ? 'Approve in your wallet…' : known ? 'Vote guilty' : 'File the case'}</button>}
-      </div>
+      <p className="note">No wallet needed. Your browser signs with a throwaway testnet key that holds no money, and the court pays the fee.{!known && ' The text is kept on Walrus testnet for 53 days. The fingerprint used for matching stays on Sui.'}</p>
+      <div className="actions"><button className="primary" disabled={busy || (!known && !text.trim())} onClick={file}>{busy ? 'Filing on Sui…' : known ? 'Vote guilty' : 'File the case'}</button></div>
       <p role="alert" className="problem">{error}</p>
     </div>
   );
 }
-
-export default function Report(props: Props) { return <Wallet><Form {...props} /></Wallet>; }

@@ -21,7 +21,8 @@ The joke also happens to be the design. Every part of the court does a real job:
 | Justice Brrr | AI that judges the message first and writes the comedy second |
 | Case files | A public registry on Sui. Nobody can edit or delete a case |
 | Evidence | A redacted copy of the message, stored on Walrus |
-| The jury | One vote per wallet, guilty or not guilty |
+| The jury | One vote per browser, guilty or not guilty |
+| The clerk | A testnet key on the server that pays the fees, so visitors need no wallet |
 
 ## What you can do
 
@@ -52,6 +53,8 @@ These messages were written for this project and the rules were improved after s
 - **Walrus**: the evidence, so it is public without putting the text on-chain.
 - **Fingerprint**: 32 small hashes of the message's word pairs, kept on-chain. Reworded copies still match, and anyone can check without trusting this site.
 
+- **Sponsored transactions**: visitors file and vote without a wallet. Their browser signs with a throwaway testnet key that holds no money, and the clerk signs as the payer. The server builds every transaction itself, so the clerk can only pay for filings and votes.
+
 ## Privacy
 
 - A pasted recovery phrase or private key is caught in the browser and never sent.
@@ -64,14 +67,15 @@ These messages were written for this project and the rules were improved after s
 
 - If the AI does not answer, the court is adjourned. A message is never called innocent on the basic check alone.
 - The API refuses requests sent from other websites, limits each visitor, and rejects oversized input.
-- A content security policy limits the page to this site, the Sui testnet node, Walrus and the Slush wallet.
+- A content security policy limits the page to this site, the Sui testnet node and Walrus.
+- The site never asks anyone to connect a wallet, so there is nothing to imitate or drain.
 - Case files are treated as hostile: anyone can write to Walrus and Sui directly, so stored text is cleaned again before it is shown, and cases the jury rejects are hidden.
 - The AI's own words may not contain links, and its quotes must exist in the message.
 
 ## Limits
 
 - It can be wrong in both directions. "Case dismissed" does not mean safe.
-- Wallet addresses are cheap to create, so someone determined could stuff the jury. That is why votes can only raise a warning.
+- A new browser counts as a new juror, so someone determined could stuff the jury. That is why votes can only raise a warning.
 - The contract and storage run on testnet. Walrus testnet keeps evidence for 53 days at most. Fingerprints and votes stay on Sui.
 - Screenshot reading supports English. Pasted text can be in other languages when the AI is on.
 
@@ -85,7 +89,7 @@ cp .env.example .env.local   # add AI_API_KEY (Groq) or GEMINI_API_KEY
 npm run dev                  # http://localhost:3000
 ```
 
-Trials work straight away. To open the case files, go to `/setup`, publish the contract from your wallet, and add the two ids it prints to your environment.
+Trials work straight away. To open the case files, go to `/setup` and follow the four steps. You need a little free testnet SUI.
 
 | Command | What it does |
 | --- | --- |

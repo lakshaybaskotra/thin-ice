@@ -6,4 +6,4 @@ export const REGISTRY_ID = process.env.NEXT_PUBLIC_REGISTRY_ID || '';
 export const registryReady = Boolean(PACKAGE_ID && REGISTRY_ID);
 export const WALRUS_PUBLISHER = 'https://publisher.walrus-testnet.walrus.space';
 export const WALRUS_AGGREGATOR = 'https://aggregator.walrus-testnet.walrus.space';
-export const explorer = (kind: 'tx' | 'account', id: string) => `https://suiscan.xyz/${NETWORK}/${kind}/${id}`;
+export const explorer = (kind: 'tx' | 'account' | 'object', id: string) => `https://suiscan.xyz/${NETWORK}/${kind}/${id}`;

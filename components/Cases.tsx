@@ -1,17 +1,13 @@
 'use client';
-import { useCurrentAccount } from '@mysten/dapp-kit-react';
 import { useCallback, useEffect, useState } from 'react';
 import { explorer, WALRUS_AGGREGATOR } from '@/lib/config';
 import { redact } from '@/lib/redact';
 import { fromBits, tactic } from '@/lib/tactics';
-import { voteTx } from '@/lib/transactions';
-import { ConnectButton, dAppKit, explain, Wallet } from './wallet';
+import { goToCourt } from '@/lib/pass';
 
 interface Row { id: string; tactics: number; domain: string; blobId: string; reporter: string; createdMs: number; reports: number; disputes: number; }
-const fromHex = (hex: string) => Uint8Array.from(hex.match(/../g) ?? [], (b) => parseInt(b, 16));
 
 function Item({ row, refresh }: { row: Row; refresh: () => void }) {
-  const account = useCurrentAccount();
   const [text, setText] = useState<string | null>(null);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -30,10 +26,9 @@ function Item({ row, refresh }: { row: Row; refresh: () => void }) {
   async function vote(isScam: boolean) {
     setBusy(true); setStatus('');
     try {
-      const r = await dAppKit.signAndExecuteTransaction({ transaction: voteTx(fromHex(row.id), isScam) });
-      if (r.FailedTransaction) throw new Error(r.FailedTransaction.status.error?.message ?? 'The network refused it.');
+      await goToCourt({ action: 'vote', patternId: row.id, guilty: isScam });
       setStatus('Your vote is on Sui.'); setTimeout(refresh, 2500);
-    } catch (e) { setStatus(explain(e)); }
+    } catch (e) { setStatus(e instanceof Error ? e.message : 'Your vote did not go through. Try again in a minute.'); }
     setBusy(false);
   }
 
@@ -46,10 +41,10 @@ function Item({ row, refresh }: { row: Row; refresh: () => void }) {
         <time dateTime={new Date(row.createdMs).toISOString()}>First seen {new Date(row.createdMs).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}</time>
         <a href={explorer('account', row.reporter)} target="_blank" rel="noreferrer">Who filed it</a>
       </p>
-      {account && <div className="actions">
+      <div className="actions">
         <button className="quiet" disabled={busy} onClick={() => vote(true)}>Guilty, I got it too</button>
         <button className="quiet" disabled={busy} onClick={() => vote(false)}>Not guilty</button>
-      </div>}
+      </div>
       <p role="status" className="note">{status}</p>
     </li>
   );
@@ -68,8 +63,8 @@ function List() {
   if (!data) return <p>Opening the case files on Sui…</p>;
   if (!data.ready) return <p>The Sui contract for this site has not been published yet, so there is nothing to list. Trials work without it.</p>;
   if (!data.patterns.length) return <p>No cases yet. Put a scam DM on trial and choose “File this case” to open the first one.</p>;
-  return <><div className="actions"><ConnectButton /><span className="note">Connect a wallet to join the jury. One vote per case.</span></div>
+  return <><p className="note">Join the jury: one vote per case from each browser. No wallet needed.</p>
     <ul className="list">{data.patterns.filter((p) => p.disputes <= p.reports).map((p) => <Item key={p.id} row={p} refresh={() => load(true)} />)}</ul></>;
 }
 
-export default function Cases() { return <Wallet><List /></Wallet>; }
+export default function Cases() { return <List />; }

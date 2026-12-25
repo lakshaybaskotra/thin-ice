@@ -1,10 +1,10 @@
 import type { NextConfig } from 'next';
 
-// Only this site, the Sui testnet node, Walrus and the Slush wallet may be contacted.
+// Only this site, the Sui testnet node and Walrus may be contacted.
 const policy = [
   "default-src 'self'", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'", "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:", "font-src 'self' data:", "worker-src 'self' blob:",
-  "connect-src 'self' data: blob: https://fullnode.testnet.sui.io https://aggregator.walrus-testnet.walrus.space https://api.slush.app",
+  "connect-src 'self' data: blob: https://fullnode.testnet.sui.io https://aggregator.walrus-testnet.walrus.space",
   "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
 

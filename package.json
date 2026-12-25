@@ -16,7 +16,6 @@
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^5.3.1",
     "@fontsource/overpass": "^5.3.1",
-    "@mysten/dapp-kit-react": "^3.0.6",
     "@mysten/sui": "^3.2.0",
     "@noble/hashes": "^2.5.1",
     "@scure/bip39": "^2.5.0",

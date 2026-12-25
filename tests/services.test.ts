@@ -1,6 +1,8 @@
 import { createServer, type Server } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { bcs } from '@mysten/sui/bcs';
+import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
+import { Transaction } from '@mysten/sui/transactions';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { askAi, firstAnswer, models, readOpinion } from '../lib/ai';
 import { check } from '../lib/check';
@@ -115,5 +117,22 @@ describe('registry', () => {
     const pure = call.inputs.flatMap((i: any) => (i.Pure ? [i.Pure.bytes] : []));
     expect(Uint8Array.from(bcs.byteVector().fromBase64(pure[0]))).toEqual(id);
     expect(publishTx(me).getData().commands.map((c) => c.$kind)).toEqual(['Publish', 'TransferObjects']);
+  });
+});
+
+describe('sponsored filing', () => {
+  it('is one transaction signed by the visitor and paid by the clerk', async () => {
+    const visitor = new Ed25519Keypair(), clerkKey = new Ed25519Keypair();
+    const id = (n: string) => '0x' + n.repeat(64);
+    const tx = reportTx({ patternId: new Uint8Array(32), sketch: new Uint8Array(64), tactics: 1, domain: '', blobId: 'b' }, id('1'), id('2'));
+    // Fill in what the network would, so it builds offline.
+    const data = JSON.parse(await tx.toJSON());
+    for (const input of data.inputs) if (input.UnresolvedObject) { const objectId = input.UnresolvedObject.objectId; delete input.UnresolvedObject; input.Object = { SharedObject: { objectId, initialSharedVersion: '1', mutable: true } }; }
+    const full = Transaction.from(JSON.stringify(data));
+    full.setSender(visitor.toSuiAddress()); full.setGasOwner(clerkKey.toSuiAddress()); full.setGasPrice(1000); full.setGasBudget(1_000_000);
+    full.setGasPayment([{ objectId: id('3'), version: '1', digest: '11111111111111111111111111111111' }]);
+    const bytes = await full.build();
+    for (const key of [visitor, clerkKey]) expect(await key.getPublicKey().verifyTransaction(bytes, (await key.signTransaction(bytes)).signature)).toBe(true);
+    expect(Transaction.from(bytes).getData()).toMatchObject({ sender: visitor.toSuiAddress(), gasData: { owner: clerkKey.toSuiAddress() } });
   });
 });
