@@ -1,13 +1,42 @@
+import { SuiGrpcClient } from '@mysten/sui/grpc';
 import { isValidSuiAddress } from '@mysten/sui/utils';
 import { clerk, sponsor, storeEvidence } from '@/lib/clerk';
+import { GRPC_URL, NETWORK } from '@/lib/config';
 import { allowed, DAY, refusal, visitor } from '@/lib/limit';
 import { containsSecret } from '@/lib/secrets';
 import { reportTx, voteTx } from '@/lib/transactions';
 
+export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 const refuse = (error: string, status: number) => Response.json({ error }, { status });
 const bytes = (value: unknown, length: number) =>
   typeof value === 'string' && new RegExp(`^[0-9a-f]{${length * 2}}$`).test(value) ? Uint8Array.from(value.match(/../g)!, (b) => parseInt(b, 16)) : null;
+
+let health: { at: number; body: object } | null = null;
+
+/** Is the office open, how much is left for fees, and what does one filing cost right now? */
+export async function GET() {
+  const key = clerk();
+  if (health && Date.now() - health.at < 30_000) return Response.json(health.body);
+  const client = new SuiGrpcClient({ network: NETWORK, baseUrl: GRPC_URL });
+  const nobody = `0x${'7'.repeat(64)}`;
+  const filing = reportTx({ patternId: crypto.getRandomValues(new Uint8Array(32)), sketch: new Uint8Array(64), tactics: 1, domain: 'example.com', blobId: 'x'.repeat(43) });
+  filing.setSender(nobody);
+  try {
+    const [rehearsal, funds] = await Promise.all([
+      client.simulateTransaction({ transaction: filing, include: { effects: true } }),
+      key ? client.getBalance({ owner: key.toSuiAddress() }) : null,
+    ]);
+    const done = rehearsal.Transaction ?? rehearsal.FailedTransaction!;
+    const g = done.effects.gasUsed;
+    const body = { open: Boolean(key), works: done.status.success, fee: String(BigInt(g.computationCost) + BigInt(g.storageCost) - BigInt(g.storageRebate)), clerk: key?.toSuiAddress() ?? null, balance: funds?.balance.balance ?? null };
+    health = { at: Date.now(), body };
+    return Response.json(body);
+  } catch (error) {
+    console.error('Court health check failed:', error instanceof Error ? error.message : error);
+    return Response.json({ open: Boolean(key), works: false }, { status: 502 });
+  }
+}
 
 /** Prepares a filing or a vote and signs it as the payer. The visitor's browser signs it too, then sends it. */
 export async function POST(request: Request) {

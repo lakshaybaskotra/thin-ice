@@ -20,6 +20,7 @@ export default function Setup() {
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [ids, setIds] = useState<Ids | null>(null);
+  const [office, setOffice] = useState<{ open: boolean; clerk?: string; balance?: string; fee?: string } | null>(null);
 
   useEffect(() => {
     try {
@@ -27,7 +28,7 @@ export default function Setup() {
       if (saved) { setClerk(Ed25519Keypair.fromSecretKey(saved.secret)); setIds(saved.ids ?? null); }
     } catch { /* start fresh */ }
     // A rehearsal on the real network, with pretend money: does the contract publish, and what does it cost?
-    if (registryReady) return;
+    if (registryReady) { fetch('/api/court').then((r) => r.json()).then(setOffice).catch(() => setError('Could not reach the court office. Reload the page.')); return; }
     const nobody = `0x${'7'.repeat(64)}`;
     const rehearsal = publishTx(nobody);
     rehearsal.setSender(nobody);
@@ -76,7 +77,21 @@ export default function Setup() {
 
   const copy = (text: string, done: string) => navigator.clipboard.writeText(text).then(() => setNote(done), () => setNote('Your browser blocked copying. Click the page once and try again.'));
 
-  if (registryReady) return <p>The court office is open. It uses contract <a href={explorer('object', PACKAGE_ID)} target="_blank" rel="noreferrer"><code>{PACKAGE_ID}</code></a>.</p>;
+  if (registryReady) {
+    const contract = <a href={explorer('object', PACKAGE_ID)} target="_blank" rel="noreferrer">contract on Sui</a>;
+    if (!office) return <p>{error || 'Checking the court office…'}</p>;
+    if (office.open) {
+      const left = office.balance && office.fee && BigInt(office.fee) > 0n ? Number(BigInt(office.balance) / BigInt(office.fee)) : null;
+      return <><p>The court office is open. See the {contract}.</p>{office.clerk && <p>The clerk has {sui(office.balance ?? '0')} testnet SUI{left !== null && `, enough for about ${left.toLocaleString()} filings`}. Top it up free at <a href={`https://faucet.sui.io/?address=${office.clerk}`} target="_blank" rel="noreferrer">faucet.sui.io</a>.</p>}</>;
+    }
+    return <>
+      <p>The {contract} is published. One thing is left: the clerk’s key.</p>
+      {clerk ? <ol className="steps">
+        <li>Copy the key.<div className="actions"><button className="primary" onClick={() => copy(`COURT_KEY=${clerk.getSecretKey()}`, 'Copied. It is a secret, so paste it only into Vercel and do not screenshot it.')}>Copy the clerk’s key</button></div></li>
+        <li>In Vercel, open this project’s Environment Variables, add a new one, click the Key box and paste. Then save and redeploy.</li>
+      </ol> : <p>The key is in the browser that published the contract. Open this page there.</p>}
+      <p role="status" className="note">{note}</p></>;
+  }
   const funded = balance !== null && BigInt(balance) >= needed;
   return (
     <>
