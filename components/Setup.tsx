@@ -14,6 +14,8 @@ export default function Setup() {
   const [clerk, setClerk] = useState<Ed25519Keypair | null>(null);
   const [balance, setBalance] = useState<string | null>(null);
   const [cost, setCost] = useState('');
+  // What publishing takes, plus some left over to pay visitors' fees.
+  const [needed, setNeeded] = useState(1_600_000_000n);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
@@ -33,7 +35,9 @@ export default function Setup() {
       .then((r) => {
         if (r.$kind === 'FailedTransaction') return setCost(`The rehearsal failed: ${r.FailedTransaction.status.error?.message ?? 'unknown reason'}`);
         const g = r.Transaction.effects.gasUsed;
-        setCost(`Rehearsal passed. Publishing costs about ${sui(BigInt(g.computationCost) + BigInt(g.storageCost) - BigInt(g.storageRebate))} testnet SUI.`);
+        const total = BigInt(g.computationCost) + BigInt(g.storageCost);
+        setNeeded(total + total / 10n + 300_000_000n);
+        setCost(`Rehearsal passed. Publishing costs about ${sui(total)} testnet SUI (${sui(g.computationCost)} to run, ${sui(g.storageCost)} to store).`);
       }).catch((e) => setCost(`The rehearsal could not run: ${reason(e)}`));
   }, []);
 
@@ -73,17 +77,17 @@ export default function Setup() {
   const copy = (text: string, done: string) => navigator.clipboard.writeText(text).then(() => setNote(done), () => setNote('Your browser blocked copying. Click the page once and try again.'));
 
   if (registryReady) return <p>The court office is open. It uses contract <a href={explorer('object', PACKAGE_ID)} target="_blank" rel="noreferrer"><code>{PACKAGE_ID}</code></a>.</p>;
-  const funded = balance !== null && BigInt(balance) >= 100_000_000n;
+  const funded = balance !== null && BigInt(balance) >= needed;
   return (
     <>
       <p className="note">{cost || 'Rehearsing on testnet…'}</p>
       <ol className="steps">
         <li><strong>Hire a clerk.</strong> This makes a testnet key in this browser. It pays the small fees for your visitors.
           {!clerk ? <div className="actions"><button className="primary" onClick={hire}>Hire the clerk</button></div> : <pre>{address}</pre>}</li>
-        <li><strong>Send it testnet SUI.</strong> Open your wallet, stay on Testnet, and send 0.9 SUI to the address above. Do not connect the wallet to this site. You can also use <a href={`https://faucet.sui.io/${address ? `?address=${address}` : ''}`} target="_blank" rel="noreferrer">faucet.sui.io</a>.
+        <li><strong>Send it testnet SUI.</strong> It needs at least {sui(needed)} SUI. Get some free at <a href={`https://faucet.sui.io/${address ? `?address=${address}` : ''}`} target="_blank" rel="noreferrer">faucet.sui.io</a>, or send it from inside your own wallet with the network set to Testnet. Do not connect the wallet to this site.
           {clerk && <div className="actions"><button className="quiet" onClick={() => copy(address, 'Address copied.')}>Copy the address</button><button className="quiet" onClick={() => check()}>Check the balance</button><span>{balance === null ? '' : `${sui(balance)} SUI`}</span></div>}</li>
         <li><strong>Publish the contract.</strong>
-          {clerk && !ids && <div className="actions"><button className="primary" disabled={busy || !funded} onClick={publish}>{busy ? 'Publishing…' : 'Publish'}</button>{!funded && <span className="note">Needs at least 0.1 SUI first.</span>}</div>}
+          {clerk && !ids && <div className="actions"><button className="primary" disabled={busy || !funded} onClick={publish}>{busy ? 'Publishing…' : 'Publish'}</button>{!funded && <span className="note">Needs at least {sui(needed)} SUI first.</span>}</div>}
           {ids && <pre>{`Package   ${ids.pkg}\nRegistry  ${ids.registry}`}</pre>}</li>
         <li><strong>Open the office.</strong> In Vercel, open Environment Variables, add a new one, and paste into the Key box. Vercel splits it into three variables. Save, then redeploy.
           {ids && clerk && <div className="actions"><button className="primary" onClick={() => copy(`NEXT_PUBLIC_PACKAGE_ID=${ids.pkg}\nNEXT_PUBLIC_REGISTRY_ID=${ids.registry}\nCOURT_KEY=${clerk.getSecretKey()}`, 'Copied. One of the lines is a secret key, so paste it only into Vercel and do not screenshot it.')}>Copy the settings</button></div>}</li>
