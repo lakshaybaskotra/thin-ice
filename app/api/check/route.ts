@@ -16,5 +16,5 @@ export async function POST(request: Request) {
   if (containsSecret(message)) return refuse('This contains a recovery phrase or private key. It was not checked or stored.', 422);
   if (!allowed(`check:${visitor(request)}`, 12)) return refuse('Too many checks in a minute. Wait a moment and try again.', 429);
   if (!allowed(`check-day:${visitor(request)}`, 80, DAY)) return refuse('The court has heard 80 of your cases today. Come back tomorrow.', 429);
-  return Response.json({ ...(await check(message, body.lang === 'hinglish' ? 'hinglish' : 'english')), aiReady: aiReady() }, { headers: { 'cache-control': 'no-store' } });
+  return Response.json({ ...(await check(message)), aiReady: aiReady() }, { headers: { 'cache-control': 'no-store' } });
 }

@@ -6,11 +6,9 @@ import { TACTICS } from '../lib/tactics';
 import { scoreRules } from '../lib/verdict';
 
 describe('court', () => {
-  it('has a script for every tactic, in both languages', () => {
-    for (const lang of ['english', 'hinglish'] as const) {
-      const judges = TACTICS.map((t) => cannedTrial('x', 'danger', [t.id], lang).judge);
-      expect(new Set(judges).size).toBe(TACTICS.length);
-    }
+  it('has a script for every tactic', () => {
+    const judges = TACTICS.map((t) => cannedTrial('x', 'danger', [t.id]).judge);
+    expect(new Set(judges).size).toBe(TACTICS.length);
   });
 });
 

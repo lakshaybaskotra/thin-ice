@@ -29,7 +29,7 @@ The joke also happens to be the design. Every part of the court does a real job:
 
 ## What you can do
 
-- **Start a trial.** Paste text or a screenshot. The judge speaks English or Hinglish.
+- **Start a trial.** Paste text or a screenshot.
 - **Share the ruling.** Every trial makes a picture sized for X.
 - **File the case.** The next person who gets that DM sees it was already tried, even if the scammer rewrote it and changed the link.
 - **Hear it.** The browser reads the trial aloud, with a squeaky lawyer and a very slow judge.

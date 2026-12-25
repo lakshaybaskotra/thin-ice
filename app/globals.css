@@ -55,7 +55,6 @@ mark { background: var(--warn); color: var(--ink); padding: 0.06em 0.2em; margin
 .bench p { font: 700 clamp(1.45rem, 2.4vw, 2rem)/1.24 var(--display); letter-spacing: -0.01em; } .sentence { background: var(--warn); padding: 1.2rem 1.4rem 1.3rem; border-radius: 4px; } .transcript .sentence h3 { color: #4a3600; } .sentence p { font: 900 1.35rem/1.28 var(--display); }
 .after { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 2.5rem 4.5rem; align-items: start; padding-top: 0; max-width: calc(78rem + 2 * var(--gutter)); } .share img { width: 100%; height: auto; display: block; margin-top: 1rem; } .share .note { margin-top: 0.8rem; font-size: 0.95rem; } .file > * + * { margin-top: 0.9rem; } .file > .quiet { display: block; margin-top: 1.4rem; }
 a.primary, a.quiet { text-decoration: none; display: inline-block; }
-.lang { border: 0; margin: 0 0 0 auto; padding: 0; display: flex; align-items: center; gap: 0.3rem; } .lang legend { float: left; padding: 0 0.6rem 0 0; } .lang input { position: absolute; opacity: 0; } .lang label { font-weight: 400; display: inline-block; cursor: pointer; } .lang span { display: block; padding: 0.45rem 0.8rem; border-bottom: 3px solid transparent; } .lang :checked + span { font-weight: 700; border-color: var(--stop); } .lang :focus-visible + span { outline: 3px solid var(--stop); }
 .duty { display: flex; flex-wrap: wrap; gap: 1.4rem 3rem; align-items: center; justify-content: space-between; } .duty p { margin-top: 0.6rem; max-width: 56ch; }
 .round blockquote { margin: 0.8rem 0 0; background: var(--ice); padding: 1.5rem 1.6rem 1.7rem; border-radius: 4px 22px 22px 22px; max-width: 42rem; } .round blockquote p { font-size: 1.35rem; line-height: 1.45; margin-top: 0.4rem; }
 .votes button { border: 0; border-radius: 4px; padding: 1rem 1.4rem; font-weight: 700; flex: 1 1 15rem; max-width: 20.4rem; } .guilty { background: var(--stop); color: #1c0800; } .free { background: #cfe9dc; color: #0c3b2b; } .votes button:hover { filter: brightness(0.94); }
@@ -76,6 +75,6 @@ a.primary, a.quiet { text-decoration: none; display: inline-block; }
   .top nav { gap: 0 1.15rem; font-size: 0.98rem; }
   .hearing, .after, .facts { grid-template-columns: minmax(0, 1fr); } .transcript { order: -1; }
   .home, .trial { grid-template-columns: minmax(0, 1fr); } .home .judge, .trial .judge { width: min(62vw, 16rem); justify-self: end; } .lead, .ruling { padding-bottom: 0.4rem; }
-  .floe { margin-inline: calc(var(--gutter) * -0.55); padding: 2rem 1.5rem 2.2rem; } .lang { margin-left: 0; } .result { grid-template-columns: minmax(0, 1fr); } .result .judge { width: 12rem; }
+  .floe { margin-inline: calc(var(--gutter) * -0.55); padding: 2rem 1.5rem 2.2rem; } .result { grid-template-columns: minmax(0, 1fr); } .result .judge { width: 12rem; }
 }
 @media (prefers-reduced-motion: reduce) { .cracks path, .stamp, .trial .judge .gavel { animation: none; } }

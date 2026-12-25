@@ -3,7 +3,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import type { CheckResult } from '@/lib/check';
-import { VERDICT, type Lang } from '@/lib/court';
+import { VERDICT } from '@/lib/court';
 import { BRANDS } from '@/lib/domains';
 import { MIN_WORDS, wordCount } from '@/lib/fingerprint';
 import { fold } from '@/lib/fold';
@@ -45,7 +45,6 @@ function nameCase(message: string, result: Result): string {
 
 export function Checker() {
   const [message, setMessage] = useState('');
-  const [lang, setLang] = useState<Lang>('english');
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<'' | 'checking' | 'reading'>('');
@@ -54,7 +53,6 @@ export function Checker() {
   const file = useRef<HTMLInputElement>(null);
   const verdict = useRef<HTMLHeadingElement>(null);
 
-  useEffect(() => { try { if (localStorage.getItem('court-language') === 'hinglish') setLang('hinglish'); } catch { /* storage is off */ } }, []);
   useEffect(() => { if (result) { verdict.current?.focus({ preventScroll: true }); document.getElementById('court')?.scrollIntoView({ block: 'start' }); } }, [result]);
 
   function reset() {
@@ -70,8 +68,6 @@ export function Checker() {
     return () => clearInterval(timer);
   }, [busy]);
 
-  function speak(next: Lang) { setLang(next); try { localStorage.setItem('court-language', next); } catch { /* storage is off */ } }
-
   async function run(text: string) {
     const clean = text.trim();
     setError(''); setReporting(false);
@@ -82,7 +78,7 @@ export function Checker() {
     }
     setMessage(clean); setBusy('checking');
     try {
-      const response = await fetch('/api/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: clean, lang }) });
+      const response = await fetch('/api/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: clean }) });
       const data = await response.json();
       if (!response.ok) setError(data.error); else setResult(data);
     } catch { setError('The court could not be reached. Check your connection and try again.'); }
@@ -122,9 +118,6 @@ export function Checker() {
           <button className="primary" disabled={busy !== ''}>{busy === 'checking' ? 'In session…' : 'Start the trial'}</button>
           <button type="button" className="quiet" disabled={busy !== ''} onClick={() => file.current?.click()}>{busy === 'reading' ? 'Reading the picture…' : 'Use a screenshot'}</button>
           <input ref={file} type="file" accept="image/*" hidden onChange={(e) => readScreenshot(e.target.files?.[0])} />
-          <fieldset className="lang"><legend>Judge speaks</legend>
-            {(['english', 'hinglish'] as const).map((l) => <label key={l}><input type="radio" name="lang" checked={lang === l} onChange={() => speak(l)} /><span>{l === 'english' ? 'English' : 'Hinglish'}</span></label>)}
-          </fieldset>
         </div>
       </form>
       <p role="status" className="waiting">{busy === 'checking' && WAITING[waited % WAITING.length]}</p>

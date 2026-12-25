@@ -15,5 +15,5 @@ describe('API protection', () => {
     expect(allowed('b', 2)).toBe(true);
   });
   it('never dismisses a case the AI did not hear', () =>
-    expect(cannedTrial('x', 'clear', [], 'english', false).judge).toContain('nobody has properly judged'));
+    expect(cannedTrial('x', 'clear', [], false).judge).toContain('nobody has properly judged'));
 });

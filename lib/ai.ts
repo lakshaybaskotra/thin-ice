@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Finding } from './rules';
 import { findLinks, type Link } from './links';
 import { isTacticId, TACTICS } from './tactics';
-import type { Lang, Trial } from './court';
+import type { Trial } from './court';
 import type { Level } from './verdict';
 
 export interface AiOpinion { level: Level; summary: string; pretendsToBe: string | null; findings: Finding[]; trial: Trial | null; }
@@ -46,7 +46,7 @@ Tactics you may report:
 ${TACTICS.map((t) => `- ${t.id}: ${t.label}`).join('\n')}
 
 Reply with only this JSON:
-{"level":"clear|caution|danger","summary":"one or two short plain sentences telling the reader what this message wants and why that is or is not a problem, in the reply language","pretends_to_be":"name or null","defence":"...","judge":"...","sentence":"...","tactics":[{"id":"tactic id","quote":"words copied exactly from the message","why":"one short sentence"}]}
+{"level":"clear|caution|danger","summary":"one or two short plain sentences telling the reader what this message wants and why that is or is not a problem, in English","pretends_to_be":"name or null","defence":"...","judge":"...","sentence":"...","tactics":[{"id":"tactic id","quote":"words copied exactly from the message","why":"one short sentence"}]}
 Report at most 5 tactics, each with an exact quote. Use an empty list when the level is clear.
 
 The reader sees your answer as a comedy court case in front of Justice Brrr, a grumpy penguin judge. The message is the accused. So after you have judged it honestly, be funny:
@@ -63,7 +63,7 @@ First find the hook: the one detail that makes this message different from every
 - If the level is clear, the case is dismissed: the lawyer is bored, and the judge teases the reader for being this careful and tells them to keep it up.
 The comedy never changes the level.
 
-"reply_language" is "english" or "hinglish". Hinglish means casual Hindi written in Latin letters mixed with English, the way friends in Delhi text each other. Write summary, why, defence, judge and sentence in it. Quotes stay exactly as in the message.`;
+Always answer in English, even when the message is in another language. Quotes stay exactly as in the message.`;
 
 /** Finds the model's quote in the message, forgiving case and spacing. */
 function locate(message: string, quote: string): [number, number] | null {
@@ -98,7 +98,7 @@ export function readOpinion(message: string, reply: string): AiOpinion | null {
   };
 }
 
-async function askModel({ url, key, model, effort }: Model, message: string, links: Link[], lang: Lang, stop: AbortSignal): Promise<AiOpinion | null> {
+async function askModel({ url, key, model, effort }: Model, message: string, links: Link[], stop: AbortSignal): Promise<AiOpinion | null> {
   try {
     const response = await fetch(`${url}/chat/completions`, {
       method: 'POST',
@@ -108,7 +108,7 @@ async function askModel({ url, key, model, effort }: Model, message: string, lin
         model, temperature: 0.6, max_tokens: 3000, reasoning_effort: effort, response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: SYSTEM },
-          { role: 'user', content: JSON.stringify({ message, reply_language: lang, links: links.map((l) => ({ address: l.host, finding: l.why })) }) },
+          { role: 'user', content: JSON.stringify({ message, links: links.map((l) => ({ address: l.host, finding: l.why })) }) },
         ],
       }),
     });
@@ -127,13 +127,13 @@ async function askModel({ url, key, model, effort }: Model, message: string, lin
 const remembered = new Map<string, AiOpinion>();
 
 /** Returns null when no key is set or every model fails; the rules still answer. */
-export async function askAi(message: string, links: Link[], lang: Lang = 'english'): Promise<AiOpinion | null> {
+export async function askAi(message: string, links: Link[]): Promise<AiOpinion | null> {
   const available = models();
   if (!available.length) return null;
-  const id = createHash('sha256').update(`${lang}:${message}`).digest('hex');
+  const id = createHash('sha256').update(message).digest('hex');
   const known = remembered.get(id);
   if (known) return known;
-  const opinion = await firstAnswer(available.map((model) => (stop) => askModel(model, message, links, lang, stop)));
+  const opinion = await firstAnswer(available.map((model) => (stop) => askModel(model, message, links, stop)));
   if (opinion) {
     if (remembered.size >= 500) remembered.delete(remembered.keys().next().value!);
     remembered.set(id, opinion);
