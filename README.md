@@ -52,7 +52,7 @@ These messages were written for this project and the rules were improved after s
 
 ## What uses Sui and Walrus
 
-- **Move contract** (`move/sources/registry.move`): the case files. It has no function that edits or deletes a case. The setup page publishes it and gives up the upgrade right in the same transaction, so the rules cannot be changed later. A contract published by an earlier version of that page is locked with a button there. Other wallets and packages can call `is_known` and `tally`.
+- **Move contract** (`move/sources/registry.move`): the case files. It has no function that edits or deletes a case. The setup page publishes it and gives up the upgrade right in the same transaction, so the rules cannot be changed later. The live contract was [locked for good](https://suiscan.xyz/testnet/tx/27E46Xbw3T6XMJKrT6pMFwN8WWbr2KiprMMLyyY9xqWD) on December 25, 2026. Other wallets and packages can call `is_known` and `tally`.
 - **Walrus**: the evidence, so it is public without putting the text on-chain.
 - **Fingerprint**: 32 small hashes of the message's word pairs, kept on-chain. Reworded copies still match, and anyone can check without trusting this site.
 

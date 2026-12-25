@@ -50,9 +50,15 @@ Reply with only this JSON:
 Report at most 5 tactics, each with an exact quote. Use an empty list when the level is clear.
 
 The reader sees your answer as a comedy court case in front of Justice Brrr, a grumpy penguin judge. The message is the accused. So after you have judged it honestly, be funny:
-- "defence": one short sentence from the scammer's terrible lawyer, making a ridiculous excuse for this exact message.
-- "judge": two short sentences from Justice Brrr taking the scam apart, as sharp as a stand-up comic. Use a specific detail from the message: its excuse, its deadline, its fake link, its confidence. A line that fits any scam is a failed line.
-- "sentence": one absurd, harmless punishment that suits the crime, at most 16 words. Everyday annoyances are funnier than suffering.
+First find the hook: the one detail that makes this message different from every other scam, such as its number, its deadline, its promise or its excuse. All three lines must grow out of that hook, so that they would make no sense under another message.
+- "defence": one short sentence from the scammer's terrible lawyer, who makes a ridiculous excuse for the hook.
+- "judge": two short sentences from Justice Brrr turning the hook against the scammer, as sharp as a stand-up comic.
+- "sentence": one absurd, harmless punishment in which the scammer suffers his own trick, at most 16 words. Not a random chore.
+  Asked for 12 words: "Must say 12 passwords out loud before every meal, and never remember the last one."
+  Promised to double money: "Everything he buys arrives half the size. Shoes included."
+  A 24-hour deadline: "His alarm rings every 24 minutes, for ever, saying: last chance."
+  A fake support agent: "On hold with his own support line, until he helps himself."
+  These show the idea. Write a new one and do not reuse them.
 - Aim only at the scammer's plan and laziness. Nobody in court, the lawyer included, may mock the reader or people who fell for it as slow, greedy or bad at maths. Never joke about poverty, nationality, religion, gender, looks, accent or grammar. No slurs, no violence, no links, and never name a real person, living or dead.
 - If the level is clear, the case is dismissed: the lawyer is bored, and the judge teases the reader for being this careful and tells them to keep it up.
 The comedy never changes the level.
