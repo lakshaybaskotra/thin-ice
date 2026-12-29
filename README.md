@@ -29,7 +29,9 @@ The joke also happens to be the design. Every part of the court does a real job:
 
 ## What you can do
 
-- **Start a trial.** Paste text or a screenshot.
+- **Start a trial.** Paste text, a link, a screenshot, or a token or NFT type from your wallet.
+- **Check it against real scams.** Every link, token, NFT and package id is checked against the [wallet blocklist](https://github.com/MystenLabs/wallet_blocklist) that Mysten Labs keeps for Sui wallets: over 50,000 scam sites and over 77,000 scam tokens and NFTs. A listed one is found guilty even if the message sounds friendly and even if the AI is down.
+- **Share straight from your phone.** On Android, add Thin Ice to your home screen. It then appears in the Share menu of Telegram, WhatsApp or X, and the shared message goes straight to trial.
 - **Share the ruling.** Every trial makes a picture sized for X.
 - **File the case.** The next person who gets that DM sees it was already tried, even if the scammer rewrote it and changed the link.
 - **Hear it.** The browser reads the trial aloud, with a squeaky lawyer and a very slow judge.
@@ -41,12 +43,15 @@ The joke also happens to be the design. Every part of the court does a real job:
 | Part | Can do | Cannot do |
 | --- | --- | --- |
 | Rules | Lock in "Guilty" for hard facts: a request for your recovery phrase, a copycat link, or orders aimed at an AI | Judge tone or context |
+| Scam list | Lock in "Guilty" for a site, token, NFT or package on Sui's wallet blocklist, or an unlisted token whose own name advertises a site | Clear anything: a site missing from the list is not called safe |
 | AI | Decide everything that depends on meaning | Overrule a hard fact, or make a claim without quoting the message. A quote that is not in the message is thrown away |
 | Jury | Hold a message for questioning once guilty votes lead by three | Condemn a message alone, or flag an official site |
 
 The comedy never changes the verdict. If the AI's opinion loses to a hard fact, its script is thrown out with it, so the judge never jokes that a scam is harmless.
 
 An earlier version relied on rules alone. On 32 new messages it caught 5 of 16 scams and raised 8 false alarms, so the AI now decides. On December 25, 2026 the live site judged the same 32 messages correctly, all 16 scams and all 16 honest ones. Three of them got no AI answer on the first try and were judged correctly by the AI on the second. Without the AI, the rules catch 9 of the 16 with no false alarms on the set.
+
+Spelling rules alone flag 3,743 of the 50,630 sites on Sui's wallet blocklist (checked December 29, 2026), and miss 1,028 sites with Sui project names in them. With the list, every listed site is caught. On the 40 normal test messages, the list raised no false alarms.
 
 These messages were written for this project and the rules were improved after seeing them, so this is a development check and not real-world accuracy. `npm run eval` scores all 80 messages.
 
@@ -60,6 +65,9 @@ These messages were written for this project and the rules were improved after s
 
 ## Privacy
 
+- The scam list is downloaded from GitHub to the server. Your message is never sent there.
+- For a token that is not on the list, the server asks a public Sui mainnet node for the token's name. Only the token's id is sent.
+- A message shared from another app arrives in the page address. The page takes it out of the address at once, but the request may appear in the host's logs.
 - A pasted recovery phrase or private key is caught in the browser and never sent.
 - Screenshots are read in the browser. The picture is never uploaded.
 - Links are never opened.
@@ -77,6 +85,8 @@ These messages were written for this project and the rules were improved after s
 
 ## Limits
 
+- The scam list only knows scams someone has reported. A brand-new site or token can be missing from it, so "not on the list" never counts as safe.
+- Adding to the Share menu works on Android. iPhones do not let websites appear there, so iPhone users paste or use a screenshot.
 - It can be wrong in both directions. "Case dismissed" does not mean safe.
 - A new browser counts as a new juror, so someone determined could stuff the jury. That is why votes can only raise a warning.
 - The contract and storage run on testnet. Walrus testnet keeps evidence for 53 days at most. Fingerprints and votes stay on Sui.

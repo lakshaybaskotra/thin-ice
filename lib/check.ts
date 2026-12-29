@@ -1,6 +1,8 @@
 import { askAi, type AiOpinion } from './ai';
+import { checkIds, checkLinks, type Lookups } from './blocklist';
 import { findMatches } from './registry';
 import { runRules, type Finding } from './rules';
+import type { TacticId } from './tactics';
 import type { Link } from './links';
 import { cannedTrial, type Trial } from './court';
 import { communityLevel, decide, scoreRules, type CommunityMatch, type Level } from './verdict';
@@ -14,11 +16,19 @@ export interface CheckResult {
   ai: Pick<AiOpinion, 'summary' | 'pretendsToBe'> | null;
   community: CommunityMatch[];
   trial: Trial;
+  lookups: Lookups;
 }
 
+/** A listed token gets the token's script, not the one for a listed website. */
+const scriptTactics = (shown: Finding[]): TacticId[] => [...new Set(shown.flatMap((f) =>
+  f.tactic === 'blocklisted' && f.quote.startsWith('0x') ? ['scam_token' as const, f.tactic] : [f.tactic]))];
+
 export async function check(message: string): Promise<CheckResult> {
-  const { findings, links } = runRules(message);
-  const [ai, community] = await Promise.all([askAi(message, links), findMatches(message, links)]);
+  const { findings: ruled, links } = runRules(message);
+  // The scam site list goes first, so the AI is told which links are known scams.
+  const listedLinks = await checkLinks(message, links);
+  const [ai, community, ids] = await Promise.all([askAi(message, links), findMatches(message, links), checkIds(message)]);
+  const findings = [...ruled, ...listedLinks.findings, ...ids.findings];
   const rules = scoreRules(findings, links);
   const level = decide(rules, ai?.level ?? null, communityLevel(community));
 
@@ -33,7 +43,8 @@ export async function check(message: string): Promise<CheckResult> {
   const agrees = ai && (ai.level === 'clear') === (level === 'clear');
   return {
     level, links, community, findings: shown,
-    trial: (agrees && ai.trial) || cannedTrial(message, level, [...new Set(shown.map((f) => f.tactic))], Boolean(ai)),
+    lookups: { sites: listedLinks.sites, tokens: ids.tokens, linksChecked: links.filter((l) => l.kind !== 'official').length, idsChecked: ids.checked },
+    trial: (agrees && ai.trial) || cannedTrial(message, level, scriptTactics(shown), Boolean(ai)),
     ai: ai && agrees ? { summary: ai.summary, pretendsToBe: ai.pretendsToBe } : null,
   };
 }

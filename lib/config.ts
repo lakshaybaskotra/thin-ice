@@ -20,3 +20,6 @@ export const WALRUS_EPOCHS = Number(process.env.WALRUS_EPOCHS) || (live ? 26 : 5
 export const KEPT_FOR = live ? 'about a year' : '53 days';
 
 export const explorer = (kind: 'tx' | 'account' | 'object', id: string) => `https://suiscan.xyz/${NETWORK}/${kind}/${id}`;
+
+/** Where the scam list Thin Ice checks comes from. */
+export const SCAM_LIST_PAGE = 'https://github.com/MystenLabs/wallet_blocklist';

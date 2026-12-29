@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Finding } from './rules';
 import { findLinks, type Link } from './links';
-import { isTacticId, TACTICS } from './tactics';
+import { isTacticId, LOOKUP_ONLY, TACTICS } from './tactics';
 import type { Trial } from './court';
 import type { Level } from './verdict';
 
@@ -43,7 +43,7 @@ Do not flag a message just because it mentions wallets, tokens, deadlines or lin
 Background: Suiet shut down in November 2026 and Phantom ended Sui support in September 2026. Both told users to import their own recovery phrase into another wallet app by themselves. Neither offers migration help by message or through a website.
 
 Tactics you may report:
-${TACTICS.map((t) => `- ${t.id}: ${t.label}`).join('\n')}
+${TACTICS.filter((t) => !LOOKUP_ONLY.has(t.id)).map((t) => `- ${t.id}: ${t.label}`).join('\n')}
 
 Reply with only this JSON:
 {"level":"clear|caution|danger","summary":"one or two short plain sentences telling the reader what this message wants and why that is or is not a problem, in English","pretends_to_be":"name or null","defence":"...","judge":"...","sentence":"...","tactics":[{"id":"tactic id","quote":"words copied exactly from the message","why":"one short sentence"}]}
@@ -82,7 +82,7 @@ export function readOpinion(message: string, reply: string): AiOpinion | null {
   // A quote that is not in the message was made up, so the claim goes with it.
   const findings: Finding[] = [];
   for (const t of Array.isArray(data.tactics) ? data.tactics.slice(0, 5) : []) {
-    const span = isTacticId(t?.id) && typeof t.quote === 'string' ? locate(message, t.quote) : null;
+    const span = isTacticId(t?.id) && !LOOKUP_ONLY.has(t.id) && typeof t.quote === 'string' ? locate(message, t.quote) : null;
     if (span) findings.push({ tactic: t.id, span, quote: message.slice(...span), why: typeof t.why === 'string' ? t.why.slice(0, 200) : undefined, by: 'ai' });
   }
   let level = data.level as Level;

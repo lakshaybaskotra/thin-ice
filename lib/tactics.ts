@@ -16,10 +16,15 @@ export const TACTICS = [
   { id: 'borrowed_name', label: 'Uses a known name on an unknown site', why: 'The site has a brand in its address but is not one of its official sites.', weight: 3 },
   { id: 'job_lure', label: 'Offers a job or paid test', why: 'Fake recruiters use job tests to get malware onto your computer.', weight: 2 },
   { id: 'talks_to_ai', label: 'Gives orders to an AI checker', why: 'No honest message includes instructions for a scam checker.', weight: 9 },
+  { id: 'blocklisted', label: 'On Sui’s list of known scams', why: 'Mysten Labs, the team behind Sui and the Slush wallet, lists this as a known scam.', weight: 9 },
+  { id: 'scam_token', label: 'A token that advertises a website', why: 'Real tokens do not put a claim site in their name. Scam tokens are sent to thousands of wallets to lure people to a draining site.', weight: 9 },
 ] as const;
 
 /** Facts the AI is not allowed to overrule. Everything else is a hint it can weigh in context. */
-export const HARD = new Set<string>(['seed_request', 'fake_link', 'talks_to_ai']);
+export const HARD = new Set<string>(['seed_request', 'fake_link', 'talks_to_ai', 'blocklisted', 'scam_token']);
+
+/** Only the lookups may report these. The AI never sees the scam list, so it may not claim them. */
+export const LOOKUP_ONLY = new Set<string>(['blocklisted', 'scam_token']);
 
 export type TacticId = (typeof TACTICS)[number]['id'];
 export const tactic = (id: TacticId) => TACTICS.find((t) => t.id === id)!;
