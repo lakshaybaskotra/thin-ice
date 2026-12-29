@@ -38,6 +38,7 @@ Judge what the message is trying to get the reader to do.
 - "danger": following it would likely cost the reader money, their wallet or their device.
 - "caution": it has real warning signs but could be honest.
 - "clear": ordinary conversation, news, or security advice. A message that WARNS about scams is clear.
+Never tell the reader that a message is safe, harmless or legitimate, because you cannot know that. When the level is clear, say that nothing in it asks for money, a signature or a recovery phrase.
 Do not flag a message just because it mentions wallets, tokens, deadlines or links. Normal app instructions and event announcements are clear.
 
 Background: Suiet shut down in November 2026 and Phantom ended Sui support in September 2026. Both told users to import their own recovery phrase into another wallet app by themselves. Neither offers migration help by message or through a website.
