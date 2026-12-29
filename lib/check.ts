@@ -14,6 +14,8 @@ export interface CheckResult {
   findings: Finding[];
   links: Link[];
   ai: Pick<AiOpinion, 'summary' | 'pretendsToBe'> | null;
+  /** The AI answered, but a hard fact or an earlier case decided against it. */
+  overruled: boolean;
   community: CommunityMatch[];
   trial: Trial;
   lookups: Lookups;
@@ -25,9 +27,9 @@ const scriptTactics = (shown: Finding[]): TacticId[] => [...new Set(shown.flatMa
 
 export async function check(message: string): Promise<CheckResult> {
   const { findings: ruled, links } = runRules(message);
-  // The scam site list goes first, so the AI is told which links are known scams.
-  const listedLinks = await checkLinks(message, links);
-  const [ai, community, ids] = await Promise.all([askAi(message, links), findMatches(message, links), checkIds(message)]);
+  // The scam lists go first, so the AI is told which links and tokens are known scams.
+  const [listedLinks, ids] = await Promise.all([checkLinks(message, links), checkIds(message)]);
+  const [ai, community] = await Promise.all([askAi(message, links, ids.findings), findMatches(message, links)]);
   const findings = [...ruled, ...listedLinks.findings, ...ids.findings];
   const rules = scoreRules(findings, links);
   const level = decide(rules, ai?.level ?? null, communityLevel(community));
@@ -45,6 +47,7 @@ export async function check(message: string): Promise<CheckResult> {
     level, links, community, findings: shown,
     lookups: { sites: listedLinks.sites, tokens: ids.tokens, linksChecked: links.filter((l) => l.kind !== 'official').length, idsChecked: ids.checked },
     trial: (agrees && ai.trial) || cannedTrial(message, level, scriptTactics(shown), Boolean(ai)),
+    overruled: Boolean(ai && !agrees),
     ai: ai && agrees ? { summary: ai.summary, pretendsToBe: ai.pretendsToBe } : null,
   };
 }

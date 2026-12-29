@@ -187,7 +187,7 @@ export function Checker() {
           <h2>{level === 'clear' ? 'What the court found' : 'The charges'}</h2>
           <CheckedAgainst lookups={result.lookups} />
           {result.ai ? <p className="summary">{result.ai.summary}</p>
-            : <p className="note">{result.aiReady ? 'The AI did not answer this time, so this is a basic check with a stand-in script.' : 'The AI is switched off here, so this is a basic check with a stand-in script.'} It can miss scams that use unusual wording.</p>}
+            : <p className="note">{result.overruled ? 'The AI saw it differently, but the evidence below decides, so this ruling uses a stand-in script.' : result.aiReady ? 'The AI did not answer this time, so this is a basic check with a stand-in script.' : 'The AI is switched off here, so this is a basic check with a stand-in script.'}{!result.overruled && ' It can miss scams that use unusual wording.'}</p>}
           {tactics.length > 0 && <ol>{tactics.map((id) => {
             const f = result.findings.find((x) => x.tactic === id)!;
             return <li key={id}><h3>{tactic(id).label}</h3><q>{f.quote}</q><p>{f.why ?? tactic(id).why}</p></li>;

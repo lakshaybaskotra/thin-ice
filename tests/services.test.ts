@@ -55,6 +55,18 @@ describe('AI', () => {
     expect(models().every((m) => m.key === 'g' && m.url.includes('googleapis.com'))).toBe(true);
     vi.stubEnv('AI_API_KEY', 'test-key'); vi.stubEnv('GEMINI_API_KEY', '');
   });
+  it('tells the AI which tokens are known scams, and keeps its danger verdict', async () => {
+    say({ level: 'danger', summary: 'a listed token', tactics: [], defence: 'd', judge: 'j', sentence: 's' });
+    const known = [{ tactic: 'blocklisted' as const, span: [0, 5] as [number, number], quote: '0xbad', why: 'On the list.', by: 'rules' as const }];
+    const opinion = await askAi('0xbad is this token real?', [], known);
+    expect(JSON.parse(seen.messages[1].content).known_scams).toEqual([{ id: '0xbad', finding: 'On the list.' }]);
+    expect(opinion!.level).toBe('danger');
+  });
+  it('says so when a hard fact overrules the AI', async () => {
+    say({ level: 'clear', summary: 'looks fine', tactics: [] });
+    const r = await check('overrule test: please send me your 12 word recovery phrase to continue');
+    expect(r.level).toBe('danger'); expect(r.overruled).toBe(true); expect(r.ai).toBeNull();
+  });
   it('uses the AI script only when it agrees with the final verdict', async () => {
     const script = { defence: 'd', judge: 'All fine here', sentence: 's' };
     say({ level: 'clear', summary: 'ok', tactics: [], ...script });
