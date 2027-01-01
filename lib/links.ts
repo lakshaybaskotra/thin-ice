@@ -1,5 +1,5 @@
 import { BRANDS, OFFICIAL, OPEN_HOSTS, REAL_WORDS, SHORTENERS } from './domains';
-import { fold, mixesScripts, unfold } from './fold';
+import { fold, mixesScripts, unfold, type Folded } from './fold';
 
 export type LinkKind = 'official' | 'open' | 'fake' | 'borrowed' | 'hidden' | 'unknown';
 export interface Link { raw: string; host: string; domain: string; kind: LinkKind; why: string; span: [number, number]; }
@@ -59,15 +59,38 @@ export function classify(rawHost: string, host: string): { kind: LinkKind; why: 
   return { kind: 'unknown', why: 'Not on the list of official sites.' };
 }
 
+// The part of a web address that can hide where it goes: https://slush.app@scam.top opens scam.top.
+const FULL_ADDRESS = /https?:\/\/([^\s<>"'/?#\\]+)(?:[/?#\\][^\s<>"')\]]*)?/g;
+
+/** Links that show one site but open another. The host comes from the same parser browsers use. */
+function findDisguised(folded: Folded, message: string): Link[] {
+  const links: Link[] = [];
+  for (const match of folded.text.matchAll(FULL_ADDRESS)) {
+    const named = match[1].includes('@');
+    if (!named && !/%[0-9a-f]{2}|\u3002[a-z0-9-]/.test(match[1])) continue;
+    const value = match[0].replace(/[.,;:!?)\]]+$/, '');
+    let host: string;
+    try { host = new URL(value).hostname; } catch { continue; }
+    // A full stop in Chinese or Japanese text can simply end the sentence.
+    if (!named && !COMMON_TLD.test(host)) continue;
+    const span = unfold(folded, match.index, match.index + value.length);
+    links.push({ raw: message.slice(...span), host, domain: registrable(host), span, kind: 'fake', why: `The address is written to hide where it goes. It really opens ${host}.` });
+  }
+  return links;
+}
+
 /** Finds links, including ones written as hxxps:// or example[.]com. Never opens them. */
 export function findLinks(message: string): Link[] {
   const opened = message
     .replace(/h(xx|tt)p(s?):\/\//gi, (_m, _x, s) => `http${s}://`)
     .replace(/\[\.\]|\(\.\)|\{\.\}/g, '\u2060.\u2060'); // same length, so positions still line up
   const folded = fold(opened);
-  const seen = new Set<string>();
-  const links: Link[] = [];
+  const links = findDisguised(folded, message);
+  const disguised = [...links];
+  const seen = new Set(links.map((l) => l.host));
   for (const match of folded.text.matchAll(URL_PATTERN)) {
+    const at = folded.map[match.index];
+    if (disguised.some((l) => l.span[0] <= at && at < l.span[1])) continue;
     const value = match[0].replace(/[.,;:!?]+$/, '');
     if (folded.text[match.index - 1] === '@') continue; // an email address
     const hasScheme = /^https?:\/\//.test(value);
@@ -80,5 +103,5 @@ export function findLinks(message: string): Link[] {
     const rawHost = raw.replace(/^\w+:\/\//, '').split(/[/?#:]/)[0].toLowerCase();
     links.push({ raw, host, domain: registrable(host), span, ...classify(rawHost, host) });
   }
-  return links;
+  return links.sort((a, b) => a.span[0] - b.span[0]);
 }

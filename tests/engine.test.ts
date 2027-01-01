@@ -86,3 +86,33 @@ describe('verdict', () => {
   it('round-trips tactics through the on-chain bitmask', () =>
     expect(fromBits(toBits(['seed_request', 'job_lure', 'urgency']))).toEqual(['seed_request', 'urgency', 'job_lure']));
 });
+
+describe('links that hide where they go', () => {
+  it.each([
+    ['https://slush.app@claimsui.icu/x', 'claimsui.icu'],
+    ['hxxps://slush.app@claimsui[.]icu/x', 'claimsui.icu'],
+    ['https://slush.app:443@claimsui.icu', 'claimsui.icu'],
+    ['https://slush.app%2eevil.com', 'slush.app.evil.com'],
+    ['https://slush.app\u3002evil.com', 'slush.app.evil.com'],
+  ])('reads %s the way a browser does', (link, host) => {
+    const found = findLinks(`see ${link} now`);
+    expect(found.map((l) => [l.host, l.kind])).toEqual([[host, 'fake']]);
+    expect(`see ${link} now`.slice(...found[0].span)).toBe(link);
+  });
+  it('leaves normal links and handles alone', () => {
+    expect(kind('see https://slush.app/@someone')).toBe('official');
+    expect(kind('see https://slush.app\u3002')).toBe('official');
+    expect(kind('ask @slush at https://slush.app/a%20b')).toBe('official');
+  });
+});
+
+describe('redaction removes every link path', () => {
+  it.each([
+    'https://slush-x.app/a then https://slush-x.app/u/jane-77',
+    'go to claim-suilends.bar/u/jane-77',
+    'go to claim-suilends[.]bar/u/jane-77',
+    'https://jane-77@claimsui.icu/u/jane-77',
+  ])('%s', (message) => {
+    expect(redact(message)).not.toContain('jane');
+  });
+});
