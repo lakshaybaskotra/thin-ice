@@ -94,7 +94,7 @@ These messages were written for this project and the rules were improved after s
 
 ## Run it
 
-Needs Node 20.9 or newer.
+Needs Node 22.12 or newer. Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```bash
 npm install
